@@ -12,7 +12,7 @@ export async function favoriteIds(ids: number[]): Promise<Set<number>> {
 
 export async function lists(): Promise<Array<{ id: number; name: string; count: number }>> {
   return getDb()
-    .select({ id: favoriteLists.id, name: favoriteLists.name, count: sql<number>`(select count(*)::int from favorites f where f.list_id = ${favoriteLists.id})` })
+    .select({ id: favoriteLists.id, name: favoriteLists.name, count: sql<number>`(select count(*)::int from favorites f where f.list_id = "favorite_lists"."id")` })
     .from(favoriteLists)
     .orderBy(asc(favoriteLists.id));
 }
