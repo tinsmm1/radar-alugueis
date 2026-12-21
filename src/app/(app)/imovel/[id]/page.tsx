@@ -38,6 +38,8 @@ import type { CommuteSummary } from "@/domain/commute";
 import { locatedWorkplaces } from "@/domain/profile";
 import { quickCommute } from "@/server/commute/refresh";
 import { getProfile } from "@/server/profile";
+import { TrackingPanel } from "@/components/tracking/tracking-panel";
+import { trackingFor } from "@/server/tracking/queries";
 
 function Section({ id, title, children, aside }: { id: string; title: string; children: React.ReactNode; aside?: React.ReactNode }) {
   return (
@@ -124,6 +126,8 @@ export default async function PropertyPage({ params, searchParams }: PageProps<"
           {[address ?? "Endereço não divulgado pela fonte (localização aproximada)", p.neighborhood, p.regional && `Regional ${p.regional}`, "Belo Horizonte"].filter(Boolean).join(" · ")}
         </p>
       </header>
+
+      <TrackingPanel propertyId={p.id} title={title} data={await trackingFor(p.id)} />
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0 space-y-5">
