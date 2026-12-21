@@ -179,20 +179,24 @@ export function planCollect(ctx: PlanContext): CollectPlan {
   };
 
   const due = dueSweep(ctx);
+  // The first sweep comes before everything; later ones share the two collections of the day with the news.
+  const dailyDue = !ctx.state.dailyAt || days(ctx.state.dailyAt, now) * 24 >= HOURS_BETWEEN_DAILY;
   let waiting = "";
+  let promised = 0;
   if (due) {
     // With a robot that reports price changes daily, a later sweep only helps when it is complete.
     const worthIt = !due.isNew || due.sweep.seed || !actor.tracksPrices || fullUsd(due.sweep.pending) <= sweepUsd;
     const plan = worthIt ? lotRun(due, "varredura", sweepUsd) : null;
-    if (plan) return plan;
-    waiting = worthIt ? " A varredura continua quando houver crédito." : " A próxima varredura completa espera o próximo ciclo, por falta de crédito neste.";
+    if (plan && (due.sweep.seed || !dailyDue)) return plan;
+    if (plan) promised = Math.min(sweepUsd, fullUsd(due.sweep.pending));
+    waiting = plan ? " A varredura segue na próxima coleta." : worthIt ? " A varredura continua quando houver crédito." : " A próxima varredura completa espera o próximo ciclo, por falta de crédito neste.";
   }
 
   // Money of the sweeps still to come in this cycle; the rest is spread over the days.
   const finished = ctx.state.sweep?.finishedAt;
   const cycleSweep = fullUsd(targetsOf(filters.bairros, ctx));
   const upcoming = due || !finished ? 0 : Math.max(0, Math.ceil((days(finished, ctx.cycleEnd) - SWEEP_EVERY_DAYS) / SWEEP_EVERY_DAYS));
-  const reserved = actor.tracksPrices ? Math.min(upcoming, Math.max(0, Math.floor(sweepUsd / cycleSweep))) * cycleSweep : Math.min(upcoming * cycleSweep, Math.max(0, sweepUsd));
+  const reserved = promised + (actor.tracksPrices ? Math.min(upcoming, Math.max(0, Math.floor(sweepUsd / cycleSweep))) * cycleSweep : Math.min(upcoming * cycleSweep, Math.max(0, sweepUsd)));
 
   const wide = due ? null : dueWide(ctx);
   if (wide && fullUsd(wide.sweep.pending) <= sweepUsd - reserved) {
@@ -200,8 +204,8 @@ export function planCollect(ctx: PlanContext): CollectPlan {
     if (plan) return plan;
   }
 
-  const open = { ...kept, sweep: due && !due.isNew ? due.sweep : kept.sweep };
-  if (ctx.state.dailyAt && days(ctx.state.dailyAt, now) * 24 < HOURS_BETWEEN_DAILY) return { run: false, reason: `Novidades de hoje já buscadas.${waiting}`, ...open };
+  const open = { ...kept, sweep: due && !due.isNew && !due.sweep.reopened ? due.sweep : kept.sweep };
+  if (!dailyDue) return { run: false, reason: `Novidades de hoje já buscadas.${waiting}`, ...open };
   const maxItems = Math.min(DAILY_MAX, itemsFor((left - reserved) / daysLeft));
   if (maxItems < MIN_ITEMS) return { run: false, reason: `Crédito restante pequeno demais para as novidades de hoje.${waiting}`, ...open };
   // Rotated every day: when the cap cuts a run short, the bairros left out change.

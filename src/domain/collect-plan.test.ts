@@ -64,7 +64,7 @@ describe("planCollect", () => {
     const { used, log, state } = month(base, 60);
     expect(used).toBeLessThanOrEqual(4.5);
     expect(log.filter((l) => l.mode === "varredura").reduce((a, l) => a + l.items, 0)).toBeGreaterThan(3 * 1_500);
-    expect(log.filter((l) => l.mode === "novidades").length).toBeGreaterThanOrEqual(24);
+    expect(log.filter((l) => l.mode === "novidades").length).toBeGreaterThanOrEqual(26);
     expect(state.sweep).toMatchObject({ complete: true, seed: false });
     expect(state.wide).toMatchObject({ complete: true, seed: true });
   });
@@ -106,9 +106,11 @@ describe("planCollect", () => {
 
   it("a new cycle starts a full sweep that can mark absences", () => {
     const { state } = month(base, 60);
-    const old = { ...state, sweep: { ...state.sweep!, startedAt: at(20).toISOString(), finishedAt: at(22).toISOString() } };
+    const old = { ...state, dailyAt: at(30, 21).toISOString(), sweep: { ...state.sweep!, startedAt: at(20).toISOString(), finishedAt: at(22).toISOString() } };
     const p = started(planCollect({ ...base, state: old, cycleStart: at(31, 0), cycleEnd: at(61, 0), now: at(31) }));
     expect(p).toMatchObject({ mode: "varredura", onlyNew: false, sweep: { seed: false } });
+    // The news of the day go first: the sweep takes the other collection.
+    expect(started(planCollect({ ...base, state: { ...old, dailyAt: null }, cycleStart: at(31, 0), cycleEnd: at(61, 0), now: at(31) })).mode).toBe("novidades");
     expect(p.reason).toContain("início do ciclo");
   });
 
@@ -165,7 +167,7 @@ describe("settleRun", () => {
     }
     expect(state.sweep).toMatchObject({ complete: false, finishedAt: expect.any(String) });
     expect(mayMarkMissing(state.sweep)).toBe(false);
-    expect(started(planCollect({ ...base, state, now: at(5) })).sweep).toMatchObject({ reopened: true });
+    expect(started(planCollect({ ...base, state: { ...state, dailyAt: at(5).toISOString() }, now: at(5) })).sweep).toMatchObject({ reopened: true });
   });
 
   it("only a complete sweep that is not the first one marks absences", () => {
