@@ -31,18 +31,19 @@ export const workplaceSchema = z.object({
 });
 export type Workplace = z.infer<typeof workplaceSchema>;
 
-export const WEIGHT_KEYS = ["localizacao", "tamanho", "preco", "imovel", "custos", "deslocamento"] as const;
+export const WEIGHT_KEYS = ["localizacao", "tamanho", "preco", "quartos", "imovel", "custos", "deslocamento"] as const;
 export type WeightKey = (typeof WEIGHT_KEYS)[number];
 export const WEIGHT_LABEL: Record<WeightKey, string> = {
   localizacao: "Localização (a pé, entorno, barulho)",
   tamanho: "Tamanho do apartamento",
   preco: "Preço frente a parecidos",
+  quartos: "Quartos (3 ou mais)",
   imovel: "Estado do imóvel (novo, reformado)",
   custos: "Condomínio e IPTU",
   deslocamento: "Tempo até o trabalho",
 };
 /** Owner's priorities: location and size dominate; every bairro of the region is close to work. */
-export const DEFAULT_WEIGHTS: Record<WeightKey, number> = { localizacao: 40, tamanho: 25, preco: 18, imovel: 7, custos: 5, deslocamento: 5 };
+export const DEFAULT_WEIGHTS: Record<WeightKey, number> = { localizacao: 40, tamanho: 20, preco: 18, quartos: 8, imovel: 7, custos: 2, deslocamento: 5 };
 const weight = (k: WeightKey) => z.int().min(0).max(100).default(DEFAULT_WEIGHTS[k]);
 
 export const profileSchema = z.object({
@@ -71,7 +72,7 @@ export const profileSchema = z.object({
   /** Weights of the grade (they are normalised to 100). */
   weights: z.object({
     localizacao: weight("localizacao"), tamanho: weight("tamanho"), preco: weight("preco"),
-    imovel: weight("imovel"), custos: weight("custos"), deslocamento: weight("deslocamento"),
+    quartos: weight("quartos"), imovel: weight("imovel"), custos: weight("custos"), deslocamento: weight("deslocamento"),
   }).default(DEFAULT_WEIGHTS),
 });
 export type Profile = z.infer<typeof profileSchema>;

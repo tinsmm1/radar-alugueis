@@ -1,3 +1,4 @@
+import { BUS_FULL_M, BUS_ZERO_M } from "./bus";
 import { distanceText } from "./distance";
 import { GYM_TIER, gymTier } from "./gyms";
 import { WALK_LIMIT_M, type LocationLabel, type AreaSize, type BusStops, type NearbyPlace, type Noise, type PlacesSummary, type Surroundings } from "./places";
@@ -30,7 +31,7 @@ const REACH = {
   supermercado: { full: WALK_LIMIT_M, zero: 1200 },
   drogaria: { full: WALK_LIMIT_M, zero: 1200 },
   shopping: { full: 1000, zero: 2000 },
-  onibus: { full: WALK_LIMIT_M, zero: 1000 },
+  onibus: { full: BUS_FULL_M, zero: BUS_ZERO_M },
 } as const;
 /** 0 to 1. */
 const reach = (m: number, r: { full: number; zero: number }) => (m === Infinity ? 0 : Math.max(0, Math.min(1, (r.zero - m) / (r.zero - r.full))));
@@ -39,7 +40,7 @@ const nearestM = (list: readonly NearbyPlace[]) => (list.length ? Math.min(...li
 /** Tier × distance of one gym, 0 to 1: a farther chain can be worth more than a nearer independent. */
 export const gymValue = (g: NearbyPlace) => GYM_TIER[gymTier(g)].factor * reach(g.walkM, REACH.academia);
 
-/** Points of the places on foot (at most 59). */
+/** Points of the places on foot. */
 export function servicesPoints(nearby: PlacesSummary["nearby"]): number {
   const part = (kind: "supermercado" | "drogaria") => POINTS[kind] * reach(nearestM(nearby[kind]), REACH[kind]);
   // The extra: a mall within reach or a second gym on foot.

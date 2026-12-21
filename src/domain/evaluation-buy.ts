@@ -9,8 +9,8 @@ import { DEFAULT_WEIGHTS, WEIGHT_KEYS, WEIGHT_LABEL, type WeightKey } from "./pr
 import { CONDITION_LABEL, LARGE_AREA_M2, type Condition } from "./tracking";
 
 /**
- * Purchase grade: location (~40) and size (~25) dominate, then price against comparables, the
- * state of the home, running costs and commute. Each reading is a 0 to 1 fraction of its weight;
+ * Purchase grade: location (~40) and size (~20) dominate, then price against comparables,
+ * bedrooms, the state of the home, commute and running costs. Fewer than 2 parking spaces cap it at C. Each reading is a 0 to 1 fraction of its weight;
  * null means unknown: half the points and lower confidence.
  */
 type Reading = { value: number | null; pros: string[]; cons: string[] };
@@ -52,6 +52,25 @@ function sizeReading(area: number | null): Reading {
   return { value: sizeFraction(area), pros, cons };
 }
 
+/** Two bedrooms are the minimum; three or more are a big plus against homes of the same price. */
+function bedroomsReading(i: EvalInput): Reading {
+  const n = i.bedrooms;
+  if (n == null) return { value: null, pros: [], cons: ["Número de quartos não informado: conta como neutro."] };
+  if (n < 2) return { value: 0, pros: [], cons: ["Menos de 2 quartos, abaixo do mínimo."] };
+  if (n === 2) return { value: 0.35, pros: [], cons: [] };
+  const bargain = i.salePriceCents != null && i.twoBedMedianCents != null && i.salePriceCents <= i.twoBedMedianCents;
+  return { value: n === 3 ? 0.9 : 1, pros: [`${n} quartos${bargain ? " pelo preço de 2" : ""}.`], cons: [] };
+}
+
+/** The owner needs this many parking spaces; fewer never grade above C. */
+const MIN_PARKING = 2;
+const BEST_WITHOUT_PARKING = 64;
+function parkingCon(parking: number | null): string | null {
+  if (parking == null) return "Vagas não informadas: confirme as vagas (o mínimo é 2).";
+  if (parking >= MIN_PARKING) return null;
+  return `${parking === 0 ? "Sem vaga de garagem" : "Só 1 vaga"}: o mínimo é 2, então a nota não passa de C.`;
+}
+
 /** Condo against comparables; unknown when the listing omits it. */
 function costReading(i: EvalInput): Reading {
   const pros: string[] = [];
@@ -68,7 +87,6 @@ const CONDITION_VALUE: Record<Condition, number> = { novo: 1, reformado: 0.95, c
 function homeReading(i: EvalInput): Reading {
   const pros: string[] = [];
   const cons: string[] = [];
-  if (i.parking === 0) cons.push("Sem vaga de garagem.");
   if (!i.condition) {
     cons.push("Estado do imóvel desconhecido: veja as fotos e marque se é novo ou reformado.");
     return { value: null, pros, cons };
@@ -77,8 +95,7 @@ function homeReading(i: EvalInput): Reading {
   (i.condition === "precisa_reforma" ? cons : pros).push(`${CONDITION_LABEL[i.condition]}, ${source}.`);
   // The advertiser's word weighs a little less than the owner's own look.
   const known = CONDITION_VALUE[i.condition];
-  const value = i.conditionSource === "dono" ? known : 0.5 + (known - 0.5) * 0.8;
-  return { value: Math.max(0, value - (i.parking === 0 ? 0.2 : 0)), pros, cons };
+  return { value: i.conditionSource === "dono" ? known : 0.5 + (known - 0.5) * 0.8, pros, cons };
 }
 
 function commuteReading(i: EvalInput): Reading {
@@ -87,7 +104,7 @@ function commuteReading(i: EvalInput): Reading {
   return { value: null, pros: [], cons: i.expectCommute ? ["Sem localização exata para calcular o tempo até o trabalho (conta como neutro)."] : [] };
 }
 
-const PART_LABEL: Record<WeightKey, string> = { ...WEIGHT_LABEL, localizacao: "Localização", tamanho: "Tamanho", imovel: "Estado do imóvel" };
+const PART_LABEL: Record<WeightKey, string> = { ...WEIGHT_LABEL, localizacao: "Localização", tamanho: "Tamanho", quartos: "Quartos", imovel: "Estado do imóvel" };
 
 export function evaluatePurchase(i: EvalInput): Evaluation {
   const price = priceReading(i);
@@ -95,6 +112,7 @@ export function evaluatePurchase(i: EvalInput): Evaluation {
     localizacao: locationReading(i.places),
     tamanho: sizeReading(i.areaM2),
     preco: { value: i.priceVsMedianPct == null && !i.recentDropBp ? null : price.points / 50, pros: price.pros, cons: price.cons },
+    quartos: bedroomsReading(i),
     imovel: homeReading(i),
     custos: costReading(i),
     deslocamento: commuteReading(i),
@@ -105,13 +123,15 @@ export function evaluatePurchase(i: EvalInput): Evaluation {
   const maxes = roundTo100(weights, WEIGHT_KEYS);
   const used = WEIGHT_KEYS.filter((k) => maxes[k] > 0);
   const parts: EvalPart[] = used.map((k) => ({ key: k, label: PART_LABEL[k], points: Math.round((readings[k].value ?? 0.5) * maxes[k]), max: maxes[k] }));
-  const score = Math.max(0, Math.min(100, parts.reduce((s, p) => s + p.points, 0)));
+  const parking = parkingCon(i.parking);
+  const cap = i.parking != null && i.parking < MIN_PARKING ? BEST_WITHOUT_PARKING : 100;
+  const score = Math.max(0, Math.min(cap, parts.reduce((s, p) => s + p.points, 0)));
   const grade = gradeOf(score);
   // Confidence follows how much of the grade rests on neutral guesses (or on a suspicious price).
   const guessed = used.reduce((s, k) => s + (readings[k].value == null || (k === "preco" && price.unknowns > 0) ? maxes[k] : 0), 0);
   return {
     score, grade, label: GRADE_LABEL[grade], confidence: guessed === 0 ? "alta" : guessed <= 20 ? "media" : "baixa", parts,
-    pros: used.flatMap((k) => readings[k].pros), cons: used.flatMap((k) => readings[k].cons),
+    pros: used.flatMap((k) => readings[k].pros), cons: [...(parking ? [parking] : []), ...used.flatMap((k) => readings[k].cons)],
     riskNote: riskNoteOf(i.risk), commute: i.commute ? commuteBrief(i.commute) : null, negotiation: i.negotiation ?? null,
   };
 }

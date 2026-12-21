@@ -122,6 +122,7 @@ describe("walking analysis pipeline", () => {
     expect((await summary("Avenida Teste")).nearby.academia[0].method).toBe("estimativa");
     expect((await refreshPlaces(later())).updated).toBe(0);
     await db.update(places).set({ updatedAt: sql`now() - interval '30 days'` });
+    await db.execute(sql`update layers set refreshed_at = now() - interval '30 days'`);
     await db.update(properties).set({ placesAt: sql`now() - interval '21 hours'` });
     // The hidden address is an estimate by nature and is not retried.
     expect((await refreshPlaces(later())).updated).toBe(1);

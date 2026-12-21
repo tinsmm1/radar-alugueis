@@ -1,4 +1,5 @@
 import { Dumbbell, ExternalLink, Info, MapPinned, Pill as PillIcon, ShoppingBag, ShoppingCart, Volume2, type LucideIcon } from "lucide-react";
+import { BusRow } from "@/components/detail/bus-row";
 import { LocationBadge } from "@/components/property/location-badge";
 import { distanceText } from "@/domain/distance";
 import { GYM_NOTE, GYM_TIER, gymTier } from "@/domain/gyms";
@@ -82,6 +83,7 @@ export function NearbyPanel({ summary, origin }: { summary: PlacesSummary | null
         <div className="grid gap-2 sm:grid-cols-2">
           <Fact icon={MapPinned} title="Entorno" note={SURROUNDINGS_NOTE}>{summary.surroundings ? surroundingsText(summary.surroundings) : "sem dados de contornos; conta como neutro"}</Fact>
           <Fact icon={Volume2} title={summary.noise ? NOISE_LABEL[summary.noise.level] : "Barulho"} note={NOISE_NOTE}>{summary.noise ? summary.noise.reason : "sem dados de vias; conta como neutro"}</Fact>
+          <BusRow near={summary.bus ?? null} className="rounded-xl" />
         </div>
       )}
       <p className="text-xs text-muted-foreground">

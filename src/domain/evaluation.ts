@@ -47,6 +47,10 @@ export type EvalInput = {
   condoVsMedianPct?: number | null;
   /** Buy: normalised weights (sum 100) from the owner's profile; absent = the defaults. Rent ignores them. */
   weights?: Record<WeightKey, number>;
+  /** Buy: bedrooms, asking price and the median asking price of comparable 2-bedroom homes (≥ 5, same bairro or regional). */
+  bedrooms?: number | null;
+  salePriceCents?: number | null;
+  twoBedMedianCents?: number | null;
   /** Buy: walking analysis (src/domain/location-score.ts), the heaviest part of the grade. */
   places?: PlacesSummary | null;
   /** Buy: state of the home, from the owner when marked, else from the listing text (src/domain/condition.ts). */
@@ -57,7 +61,7 @@ export type EvalInput = {
 };
 
 export type Grade = "A" | "B" | "C" | "D" | "E";
-export type EvalPart = { key: "preco" | "custos" | "rendimento" | "risco" | "conveniencia" | "deslocamento" | "imovel" | "localizacao" | "tamanho"; label: string; points: number; max: number };
+export type EvalPart = { key: "preco" | "custos" | "rendimento" | "risco" | "conveniencia" | "deslocamento" | "imovel" | "localizacao" | "tamanho" | "quartos"; label: string; points: number; max: number };
 export type CommuteBrief = { avgOneWayMin: number; worstOneWayMin: number; worstName: string; monthlyHours: number; monthlyCostCents: number; monthlyTimeCostCents: number; method: CommuteSummary["method"] };
 export type Evaluation = {
   score: number;

@@ -8,7 +8,7 @@ import type { NearbyPlace, PlacesSummary } from "./places";
 const at = (walkM: number): NearbyPlace => ({ id: walkM, name: "Smart Fit", brand: null, address: null, lat: -19.94, lng: -43.94, walkM, walkMin: Math.round(walkM / 80), method: "rota" });
 const places = (gym: number, vila: number): PlacesSummary => summarisePlaces({ academia: [at(gym)], supermercado: [at(400)], drogaria: [at(300)], shopping: [] }, { ...NO_AROUND, surroundings: decisiveArea([{ distanceM: vila, name: "Vila A", size: "grande" }]) }, false);
 const base: EvalInput = {
-  mode: "compra", priceVsMedianPct: 0, comparables: 12, comparableScope: "bairro", recentDropBp: null, costComplete: true, yieldBp: null, facts: null, risk: null, parking: 1, featureCount: 4,
+  mode: "compra", priceVsMedianPct: 0, comparables: 12, comparableScope: "bairro", recentDropBp: null, costComplete: true, yieldBp: null, facts: null, risk: null, parking: 2, bedrooms: 3, featureCount: 4,
   areaM2: 90, exactLocation: true, sources: 1, condoVsMedianPct: 0, places: places(300, 900), condition: "conservado", conditionSource: "dono",
 };
 const score = (over: Partial<EvalInput>) => evaluate({ ...base, ...over }).score;
@@ -17,7 +17,7 @@ const part = (over: Partial<EvalInput>, key: string) => evaluate({ ...base, ...o
 describe("purchase grade", () => {
   it("parts add up to 100 with location and size on top", () => {
     const e = evaluate({ ...base, expectCommute: true });
-    expect(e.parts.map((p) => [p.key, p.max])).toEqual([["localizacao", 40], ["tamanho", 25], ["preco", 18], ["imovel", 7], ["custos", 5], ["deslocamento", 5]]);
+    expect(e.parts.map((p) => [p.key, p.max])).toEqual([["localizacao", 40], ["tamanho", 20], ["preco", 18], ["quartos", 8], ["imovel", 7], ["custos", 2], ["deslocamento", 5]]);
     expect(evaluate(base).parts.reduce((s, p) => s + p.max, 0)).toBe(100);
   });
   it("location outweighs price: a good street at a high price beats a bargain in a weak one", () => {
@@ -28,6 +28,28 @@ describe("purchase grade", () => {
     expect(sizeFraction(90)).toBe(0.75);
     expect(sizeFraction(110)).toBeGreaterThan(sizeFraction(90));
     expect([130, 200].map(sizeFraction)).toEqual([1, 1]);
+  });
+  it("3 bedrooms beat 2 at the same price; unknown is in between", () => {
+    const pts = (bedrooms: number | null) => part({ bedrooms }, "quartos").points;
+    expect([pts(1), pts(2), pts(null), pts(3), pts(4)]).toEqual([0, 3, 5, 8, 9]);
+  });
+  it("says 3 quartos pelo preço de 2 only against a known median", () => {
+    const pros = (salePriceCents: number, twoBedMedianCents: number | null) => evaluate({ ...base, salePriceCents, twoBedMedianCents }).pros;
+    expect(pros(50_000_000, 50_000_000)).toContain("3 quartos pelo preço de 2.");
+    expect(pros(51_000_000, 50_000_000)).toContain("3 quartos.");
+    expect(pros(50_000_000, null)).toContain("3 quartos.");
+  });
+  it("fewer than 2 parking spaces cap the grade at C; unknown only asks to confirm", () => {
+    const top: Partial<EvalInput> = { areaM2: 130, bedrooms: 4, priceVsMedianPct: 20, condition: "novo" };
+    expect(evaluate({ ...base, ...top }).grade).toBe("A");
+    for (const parking of [0, 1]) {
+      const e = evaluate({ ...base, ...top, parking });
+      expect(e.grade).toBe("C");
+      expect(e.cons[0]).toMatch(/o mínimo é 2/);
+    }
+    const unknown = evaluate({ ...base, ...top, parking: null });
+    expect(unknown.grade).toBe("A");
+    expect(unknown.cons.join(" ")).toMatch(/confirme as vagas/);
   });
   it("unknown location is neutral and lowers the confidence", () => {
     const e = evaluate({ ...base, places: null });

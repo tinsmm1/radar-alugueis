@@ -28,6 +28,13 @@ const dropSince = (initial: number | null, now: number | null) => (initial && no
 const DAY = 86_400_000;
 const recent = (bp: number | null, at: Date | null, now: Date) => (bp && at && now.getTime() - at.getTime() <= 30 * DAY ? bp : null);
 
+/** Median asking price of 2-bedroom homes of the same type in the bairro, else in the regional. */
+function twoBedMedian(r: Row, priceStats: ReturnType<typeof buildStats>): number | null {
+  if (r.bedrooms == null || r.bedrooms < 3) return null;
+  const med = comparableMedian({ ...base(r), bedrooms: 2, costPerM2: null }, priceStats, false);
+  return med && med.scope !== "regional_todos" ? med.median : null;
+}
+
 /** The owner's own reading wins; the listing text is the fallback. */
 function conditionOf(r: Row): Pick<EvalInput, "condition" | "conditionSource"> {
   const own = CONDITIONS.find((c) => c === r.ownerCondition) as Condition | undefined;
@@ -45,7 +52,7 @@ function condoVsMedian(r: Row, condoStats: ReturnType<typeof buildStats>): numbe
   return med && own != null ? Math.round(((med.median - own) / med.median) * 1000) / 10 : null;
 }
 
-function evaluationOf(r: Row, mode: "aluguel" | "compra", own: number | null, stats: ReturnType<typeof buildStats>, extra: Pick<EvalInput, "recentDropBp" | "costComplete" | "yieldBp" | "condoVsMedianPct">, profile: Profile, now: Date): Evaluation {
+function evaluationOf(r: Row, mode: "aluguel" | "compra", own: number | null, stats: ReturnType<typeof buildStats>, extra: Pick<EvalInput, "recentDropBp" | "costComplete" | "yieldBp" | "condoVsMedianPct" | "twoBedMedianCents">, profile: Profile, now: Date): Evaluation {
   const med = own != null ? comparableMedian({ ...base(r), costPerM2: own }, stats) : null;
   const facts = (r.analysis ?? null) as LocationFacts | null;
   const priceVsMedianPct = med && own != null ? Math.round(((med.median - own) / med.median) * 1000) / 10 : null;
@@ -56,7 +63,7 @@ function evaluationOf(r: Row, mode: "aluguel" | "compra", own: number | null, st
     mode, ...extra,
     priceVsMedianPct,
     commute, maxCommuteMin: profile.maxCommuteMin, expectCommute: withProfile,
-    ...(buy ? { weights: normalisedWeights(profile, withProfile), places: (r.placesSummary ?? null) as PlacesSummary | null, ...conditionOf(r) } : {}),
+    ...(buy ? { bedrooms: r.bedrooms, salePriceCents: r.salePriceCents, weights: normalisedWeights(profile, withProfile), places: (r.placesSummary ?? null) as PlacesSummary | null, ...conditionOf(r) } : {}),
     negotiation: negotiation({
       mode, askingCents: buy ? r.salePriceCents : r.rentCents, priceVsMedianPct, sources: r.sourceKeys.length,
       daysOnMarket: Math.max(0, Math.floor((now.getTime() - r.firstSeenAt.getTime()) / DAY)),
@@ -105,6 +112,8 @@ export async function refreshOpportunities(now = new Date()): Promise<{ withSign
     const sales = market.filter((r) => r.forSale);
     const costStats = buildStats(rentals.map((r) => ({ ...base(r), costPerM2: r.costPerM2 })));
     const rentM2Stats = buildStats(rentals.map((r) => ({ ...base(r), costPerM2: r.rentCents != null && r.areaM2 ? Math.round(r.rentCents / r.areaM2) : null })));
+    // Asking prices (not per m²) of comparable homes, to compare a 3-bedroom offer with 2-bedroom ones.
+    const priceStats = buildStats(sales.map((r) => ({ ...base(r), costPerM2: r.salePriceCents })));
     const saleStats = buildStats(sales.map((r) => ({ ...base(r), costPerM2: r.salePriceM2 })));
     const condoStats = buildStats(market.map((r) => ({ ...base(r), costPerM2: condoM2(r) })));
     for (const r of rentals) {
@@ -117,7 +126,7 @@ export async function refreshOpportunities(now = new Date()): Promise<{ withSign
       const estRent = est && r.areaM2 ? Math.round((est.median * r.areaM2) / 100) * 100 : null;
       const yieldBp = grossYieldBp(estRent, r.salePriceCents);
       const o = opportunity({ dropBp: r.saleDropBp, droppedAt: r.saleDroppedAt, firstSeenAt: r.firstSeenAt, below: belowMarket({ ...base(r), costPerM2: r.salePriceM2 }, saleStats), yieldBp }, now);
-      const ev = evaluationOf(r, "compra", r.salePriceM2, saleStats, { recentDropBp: recent(r.saleDropBp, r.saleDroppedAt, now), costComplete: r.condoCents != null && r.iptuMonthlyCents != null, yieldBp, condoVsMedianPct: condoVsMedian(r, condoStats) }, profile, now);
+      const ev = evaluationOf(r, "compra", r.salePriceM2, saleStats, { recentDropBp: recent(r.saleDropBp, r.saleDroppedAt, now), costComplete: r.condoCents != null && r.iptuMonthlyCents != null, yieldBp, condoVsMedianPct: condoVsMedian(r, condoStats), twoBedMedianCents: twoBedMedian(r, priceStats) }, profile, now);
       sale.push({ id: r.id, score: o.score, data: o.signals.length || est ? { ...o, rentEstimate: est ? { ...est, cents: estRent } : null } : null, estRent, yieldBp, ev });
     }
   }

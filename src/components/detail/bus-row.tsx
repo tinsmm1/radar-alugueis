@@ -12,7 +12,7 @@ export function BusRow({ near, className }: { near: BusNear | null; className?: 
         <p className="text-sm font-medium">{reading.text}</p>
         {near && (
           <p className="text-xs text-muted-foreground">
-            {near.name ? `Linhas no mais próximo: ${near.name}. ` : ""}Distância estimada pelas ruas. Fonte: Prefeitura de Belo Horizonte.
+            {near.name ? `Linhas no mais próximo: ${near.name}. ` : ""}Estimativa: linha reta mais 30%, não é rota medida. Fonte: Prefeitura de Belo Horizonte.
           </p>
         )}
       </div>

@@ -5,11 +5,12 @@ import { places, properties } from "@/db/schema";
 import { detectFloor } from "@/domain/floor";
 import { NO_AROUND, summarisePlaces, trustworthyPosition } from "@/domain/location-score";
 import type { NoiseInput } from "@/domain/noise";
-import type { BusStops, PlaceKind, PlacesSummary } from "@/domain/places";
+import type { PlaceKind, PlacesSummary } from "@/domain/places";
 import { inRegion, regionBairro } from "@/domain/region";
 import { groupNearby, selectCandidates, toNearby, type PlacePoint } from "@/domain/walk";
 import { loadProfile } from "../profile";
 import { noiseAt, surroundingsAt, vilaAreas, type VilaArea } from "./around";
+import { busNear, seedBusStops } from "./bus";
 import { isEstimatedRef, seedPlaces, seedVilas } from "./seed";
 import { WALK_BUDGET_MS, walksFrom, type WalkSession } from "./walk";
 
@@ -20,11 +21,6 @@ async function visiblePlaces(): Promise<PlacePoint[]> {
   const { gymTiers } = await loadProfile();
   const rows = await getDb().select({ id: places.id, kind: places.kind, name: places.name, brand: places.brand, address: places.address, lat: places.lat, lng: places.lng, ref: places.ref }).from(places).where(eq(places.hidden, false));
   return rows.map(({ ref, ...r }) => ({ ...r, kind: r.kind as PlaceKind, estimated: isEstimatedRef(ref), tier: gymTiers[ref] }));
-}
-
-/** Single call site for the bus stops: the integrator replaces it with busNear(lat, lng) of ./bus. Null is neutral in the score. */
-function busAt(): Promise<BusStops | null> {
-  return Promise.resolve(null);
 }
 
 /** What every point of a batch is measured against, read once. */
@@ -43,7 +39,7 @@ async function analyse(lat: number, lng: number, home: Home, base: Base, session
   const [surroundings, noise, bus] = await Promise.all([
     surroundingsAt(lat, lng, base.vilas),
     noiseAt(lat, lng, { street: home.street ?? null, floor: home.floor ?? null, band: home.band ?? null }),
-    busAt(),
+    busNear(lat, lng),
   ]);
   return summarisePlaces(nearby, { surroundings, noise, bus }, false);
 }
@@ -52,6 +48,7 @@ async function analyse(lat: number, lng: number, home: Home, base: Base, session
 export async function analysePoint(lat: number, lng: number, home: Home = {}): Promise<PlacesSummary> {
   await seedPlaces();
   await seedVilas();
+  await seedBusStops();
   return analyse(lat, lng, home, await loadBase(), { failures: 0 });
 }
 
@@ -80,7 +77,7 @@ async function pending(max: number): Promise<Pending[]> {
     where p.geom is not null and p.status <> 'indisponivel' and (
       p.places_at is null
       or p.places_at < t.updated_at
-      or p.places_at < (select refreshed_at from layers where key = 'osm' and status = 'ok')
+      or p.places_at < (select max(refreshed_at) from layers where key in ('osm', 'pontos_onibus') and status = 'ok')
       or exists (select 1 from places pl where pl.updated_at > p.places_at and pl.geom && ST_Expand(p.geom, 0.03))
       or (not p.is_demo and p.places_at < now() - make_interval(hours => ${RETRY_HOURS}) and p.places_summary->>'approximate' = 'false'
           and p.places_summary @? '$.nearby.*[*] ? (@.method == "estimativa")')
@@ -97,6 +94,7 @@ async function pending(max: number): Promise<Pending[]> {
 export async function refreshPlaces(deadline: number, max = 400): Promise<{ updated: number; remaining: boolean }> {
   await seedPlaces();
   await seedVilas();
+  await seedBusStops();
   await refreshRegion();
   const todo = await pending(max);
   if (!todo.length) return { updated: 0, remaining: false };
