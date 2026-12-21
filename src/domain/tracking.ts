@@ -20,6 +20,9 @@ export const CONDITION_LABEL: Record<Condition, string> = { novo: "Novo", reform
 /** "Apartamento grande" for the owner: above this many m². */
 export const LARGE_AREA_M2 = 90;
 
+/** Room for two merged notes. */
+export const NOTE_MAX = 5_000;
+
 export const isStage = (v: unknown): v is TrackStage => STAGES.includes(v as TrackStage);
 export const isCondition = (v: unknown): v is Condition => CONDITIONS.includes(v as Condition);
 export const isLargeArea = (m2: number | null | undefined): boolean => m2 != null && m2 > LARGE_AREA_M2;

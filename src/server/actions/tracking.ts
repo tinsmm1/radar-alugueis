@@ -1,7 +1,7 @@
 "use server";
 import { z } from "zod";
 import { whatsappNumber } from "@/domain/broker";
-import { checklistSchema, compactChecklist, CONDITIONS, STAGES } from "@/domain/tracking";
+import { checklistSchema, compactChecklist, CONDITIONS, NOTE_MAX, STAGES } from "@/domain/tracking";
 import { parseLocalDateTime } from "@/domain/visits";
 import { addVisit, dropVisit, ensureTracked, finishVisit, markSentToBroker, moveStage, moveVisit, patchTracking, trackAllFavorites } from "../tracking/mutations";
 import { ActionError, parse, runAction } from "./run-action";
@@ -28,7 +28,7 @@ export async function setCondition(propertyId: number, value: (typeof CONDITIONS
 }
 
 export async function setNote(propertyId: number, note: string) {
-  return runAction("setNote", () => patchTracking(parse(id, propertyId), { note: parse(text(2000), note) }));
+  return runAction("setNote", () => patchTracking(parse(id, propertyId), { note: parse(text(NOTE_MAX), note) }));
 }
 
 /** Only after the owner confirms that the message was really sent. */

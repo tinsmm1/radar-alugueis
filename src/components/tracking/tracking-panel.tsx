@@ -5,7 +5,7 @@ import { CalendarPlus, NotebookPen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { CONDITION_LABEL, CONDITIONS, type Condition } from "@/domain/tracking";
+import { CONDITION_LABEL, CONDITIONS, NOTE_MAX, type Condition } from "@/domain/tracking";
 import { formatVisit, isOverdue } from "@/domain/visits";
 import { setCondition, setNote, setRating } from "@/server/actions/tracking";
 import type { PropertyTrackingView } from "@/server/tracking/queries";
@@ -91,7 +91,7 @@ function NoteField({ propertyId, initial }: { propertyId: number; initial: strin
   }
   return (
     <div className="space-y-2">
-      <Textarea value={note} onChange={(e) => setText(e.target.value)} maxLength={2000} rows={3} autoFocus aria-label="Anotação" />
+      <Textarea value={note} onChange={(e) => setText(e.target.value)} maxLength={NOTE_MAX} rows={3} autoFocus aria-label="Anotação" />
       <div className="flex gap-1.5">
         <Button type="button" size="sm" disabled={pending} onClick={() => run(() => setNote(propertyId, note), "Anotação salva.", () => setOpen(false))}>Salvar anotação</Button>
         <Button type="button" size="sm" variant="ghost" onClick={() => { setText(initial); setOpen(false); }}>Voltar</Button>

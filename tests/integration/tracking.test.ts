@@ -134,13 +134,24 @@ describe("purchase funnel", () => {
     const old = await home({}, false);
     const target = await home();
     await ok(actions.setRating(target, 3));
+    await ok(actions.setNote(target, "Nota nova"));
+    const { id: seen } = await ok(actions.scheduleVisit(old, form(inHours(-50))));
+    await ok(actions.completeVisit(seen, { comment: "Vista", rating: null, checklist: { items: {} } }));
     await ok(actions.scheduleVisit(old, form(inHours(50))));
+    await ok(actions.setCondition(old, "novo"));
     await ok(actions.setNote(old, "Nota antiga"));
     await mergeTracking(old, target);
     const t = await trackingFor(target);
-    expect(t.tracking).toMatchObject({ stage: "agendado", rating: 3, note: "Nota antiga" });
-    expect(t.visits).toHaveLength(1);
+    expect(t.tracking).toMatchObject({ stage: "agendado", rating: 3, condition: "novo", note: "Nota nova\n\nNota antiga" });
+    expect(t.visits.map((v) => v.status)).toEqual(["agendada", "realizada"]);
     expect(await db.select().from(propertyTracking).where(eq(propertyTracking.propertyId, old))).toHaveLength(0);
+    // A property that still has its own listing is another home: copied, but not emptied.
+    const other = await home();
+    await ok(actions.scheduleVisit(other, form(inHours(60))));
+    const untracked = await home();
+    await mergeTracking(other, untracked);
+    expect(await stage(untracked)).toBe("agendado");
+    expect((await trackingFor(other)).visits).toHaveLength(1);
     const lonely = await home({}, false);
     await ok(actions.startTracking(lonely));
     await applyRetention();
