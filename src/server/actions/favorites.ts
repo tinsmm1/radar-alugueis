@@ -3,6 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { favoriteLists, favorites } from "@/db/schema";
+import { ensureTracked, untrackIfUntouched } from "../tracking/mutations";
 import { ActionError, parse, runAction } from "./run-action";
 
 const id = z.int().positive();
@@ -19,7 +20,12 @@ export async function toggleFavorite(propertyId: number, listId?: number) {
     const lid = listId == null ? await defaultList() : parse(id, listId);
     const db = getDb();
     const removed = await db.delete(favorites).where(and(eq(favorites.listId, lid), eq(favorites.propertyId, pid))).returning();
-    if (removed.length) return { favorite: false };
+    if (removed.length) {
+      await untrackIfUntouched(pid);
+      return { favorite: false };
+    }
+    // Saving a property also puts it in the funnel ("Em análise" on /meus-imoveis).
+    await ensureTracked(pid);
     await db.insert(favorites).values({ listId: lid, propertyId: pid }).onConflictDoNothing();
     return { favorite: true };
   });
