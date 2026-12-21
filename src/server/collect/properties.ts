@@ -4,7 +4,7 @@ import { getDb } from "@/db";
 import { favorites, listings, possibleDuplicates, priceHistory, properties, sources } from "@/db/schema";
 import { mergeTracking } from "../tracking/merge";
 import { costPerM2, monthlyCost } from "@/domain/cost";
-import { groupDuplicates, type DedupCandidate } from "@/domain/dedup";
+import { adKeyOf, groupDuplicates, type DedupCandidate } from "@/domain/dedup";
 import { dropBp } from "@/domain/lifecycle";
 import { pricePerM2 } from "@/domain/purchase";
 import type { IptuPeriod } from "@/domain/listing";
@@ -39,7 +39,7 @@ export async function regroup(touched: number[]): Promise<{ ids: number[]; opene
     const candidates: DedupCandidate[] = live.map((r) => ({
       id: r.id, type: r.type, street: r.street, number: r.number, neighborhood: r.neighborhood, areaM2: r.areaM2, bedrooms: r.bedrooms, suites: r.suites,
       bathrooms: r.bathrooms, parking: r.parking, rentCents: r.rentCents, salePriceCents: r.salePriceCents, lat: r.lat, lng: r.lng, preciseLocation: r.lat != null && !r.addressHidden,
-      title: r.title, description: r.description, features: r.features,
+      title: r.title, description: r.description, features: r.features, adKey: adKeyOf(r.url),
     }));
     const { groups, possible } = groupDuplicates(candidates);
     const current = new Map(live.map((r) => [r.id, r.propertyId]));

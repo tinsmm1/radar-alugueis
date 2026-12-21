@@ -99,7 +99,7 @@ export async function sourcesOverview(): Promise<SourceView[]> {
   const latestBy = new Map(latestRows.map((r) => [r.sourceId, r]));
   return rows.map((s) => ({
     id: s.id, key: s.key, name: s.name, adapter: s.adapter, adapterLabel: ADAPTERS[s.adapter]?.label ?? s.adapter, url: s.url, status: s.status,
-    authorization: s.authorization, assessment: (s.assessment as Assessment | null) ?? null, isDemo: s.isDemo, lastRunAt: s.lastRunAt, lastOkAt: s.lastOkAt,
+    authorization: s.authorization, assessment: s.adapter === "portal" ? ((s.assessment as Assessment | null) ?? null) : null, isDemo: s.isDemo, lastRunAt: s.lastRunAt, lastOkAt: s.lastOkAt,
     lastError: s.lastError, consecutiveFailures: s.consecutiveFailures, listings: byId.get(s.id)?.total ?? 0, active: byId.get(s.id)?.active ?? 0, latest: latestBy.get(s.id) ?? null,
   }));
 }
@@ -123,7 +123,7 @@ export async function uploadHistory(limit = 15): Promise<SourceRunRow[]> {
     .select({ r: sourceRuns, sourceName: sources.name })
     .from(sourceRuns)
     .innerJoin(sources, eq(sources.id, sourceRuns.sourceId))
-    .where(inArray(sources.adapter, ["planilha", "manual"]))
+    .where(inArray(sources.adapter, ["planilha", "manual", "zap-favoritos", "link"]))
     .orderBy(desc(sourceRuns.startedAt))
     .limit(limit);
   return rows.map((p) => ({ ...p.r, sourceName: p.sourceName }));
