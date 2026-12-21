@@ -9,7 +9,11 @@ Verificação feita em 13/11/2026, antes de escrever qualquer coletor: API ofici
 | **Feed VRSync autorizado** | XML no formato que as imobiliárias já enviam ao ZAP/Viva Real, com aluguéis e vendas. O dono cadastra o endereço do feed com a autorização da imobiliária, em Administração → Fontes. | Automática, 06h e 18h |
 | **Planilha CSV** | Modelo próprio (Administração → Importar), com aluguel, preço de venda (`preco_venda`), finalidade (`finalidade`), condomínio, IPTU e período, área, quartos, características, endereço etc. | Quando o dono envia |
 | **Cadastro manual** | Formulário para registrar um anúncio visto em qualquer site, com o link original e a finalidade (aluguel, venda ou aluguel e venda). | Quando o dono cadastra |
+| **Favoritos do ZAP** | Botão "Enviar para o Radar" (página Importar), clicado pelo dono dentro da pasta de favoritos, no navegador e na conta dele. Lê os cartões e a página de cada favorito, um por vez, com pausa. Se o ZAP recusar ou pedir verificação, para e usa só os cartões. | Quando o dono clica |
+| **Link colado** | O Radar lê uma vez a página do link e mostra os dados para conferir antes de salvar. Se o site recusar, oferece o botão ou o preenchimento à mão. | Quando o dono cola |
 | **Demonstração** | Dados fictícios (cerca de metade para alugar, 40% à venda e 10% para os dois), marcados em todas as telas, para ver os dois modos funcionando. Removíveis com um clique. | Sob demanda |
+
+**Atenção ao botão:** os termos do Grupo OLX (ZAP) não autorizam coleta automatizada. O botão só age com o clique do dono, sobre os favoritos dele, para uso pessoal, e nunca contorna um bloqueio. Ainda assim, o uso é uma decisão do dono.
 
 ## Portais via Apify (coleta automática, opcional e gratuita)
 
