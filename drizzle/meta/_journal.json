@@ -57,6 +57,13 @@
       "when": 1797895067778,
       "tag": "0007_reforma_compra",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797895191211,
+      "tag": "0008_estado_imovel",
+      "breakpoints": true
     }
   ]
 }

@@ -45,6 +45,8 @@ export const propertyTracking = pgTable(
     stage: text("stage").notNull().default("analise"),
     /** Owner's rating, 1 to 5. */
     rating: smallint("rating"),
+    /** Owner's reading of the photos or visit: novo | reformado | conservado | precisa_reforma. */
+    condition: text("condition"),
     note: text("note"),
     discardReason: text("discard_reason"),
     sentToBrokerAt: timestamp("sent_to_broker_at", { withTimezone: true }),

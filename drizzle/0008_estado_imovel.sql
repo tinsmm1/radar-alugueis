@@ -1,0 +1,1 @@
+ALTER TABLE "property_tracking" ADD COLUMN "condition" text;
