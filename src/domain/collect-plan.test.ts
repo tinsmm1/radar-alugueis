@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { collectActor } from "./collect-actors";
 import { DAILY_FLOOR, planCollect, previewPlan, type CollectPlan, type PlanContext } from "./collect-plan";
-import { EMPTY_STATE, mayMarkMissing, readCollectState, settleRun, targetKey, type CollectState } from "./collect-state";
+import { EMPTY_RUN_STATS, EMPTY_STATE, mayMarkMissing, readCollectState, settleRun, targetKey, type CollectState } from "./collect-state";
 
 const omkar = collectActor("omkar-cloud", "zap-imoveis-scraper")!;
 const dadocerto = collectActor("dadocerto", "zap-imoveis-scraper")!;
 const ninja = collectActor("ninja.dev", "zap-imoveis-scraper")!;
 const bairros = Array.from({ length: 34 }, (_, i) => `Bairro ${i + 1}`);
-/** About 1,500 listings with 2+ parking spaces in the region, 258 in the largest bairro. */
-const known = Object.fromEntries(bairros.map((b, i) => [b, i === 0 ? 258 : 38]));
+/** About 1,080 listings with the owner's filters, 186 in the largest bairro. */
+const known = Object.fromEntries(bairros.map((b, i) => [b, i === 0 ? 186 : 27]));
 const filters = { vendaMin: 450_000, vendaMax: 700_000, areaMin: 70, quartosMin: 2, vagasMin: 2, bairros };
 const at = (day: number, hour = 9) => new Date(Date.UTC(2027, 0, day, hour));
 const base: PlanContext = { actor: omkar, state: EMPTY_STATE, filters, perItemUsd: 0.0004, startFeeUsd: 0, usedUsd: 0, accountLimitUsd: 5, cycleStart: at(1, 0), cycleEnd: at(31, 0), now: at(1), activeTasks: 1, known };
@@ -24,7 +24,7 @@ const started = (p: CollectPlan): Started => {
 function start(s: CollectState, p: Started, now: Date): CollectState {
   return {
     ...s, sweep: p.sweep, wide: p.wide, dailyAt: p.mode === "novidades" ? now.toISOString() : s.dailyAt,
-    run: { id: "r", mode: p.mode, startedAt: now.toISOString(), targets: p.targets, maxItems: p.maxItems, maxChargeUsd: p.maxTotalChargeUsd, onlyNew: p.onlyNew, offset: 0, counts: Object.fromEntries(p.targets.map((t) => [targetKey(t), t.segment === "lancamentos" ? 2 : known[t.bairro]])), created: 0, ingested: false },
+    run: { id: "r", mode: p.mode, startedAt: now.toISOString(), targets: p.targets, maxItems: p.maxItems, maxChargeUsd: p.maxTotalChargeUsd, onlyNew: p.onlyNew, offset: 0, counts: Object.fromEntries(p.targets.map((t) => [targetKey(t), t.segment === "lancamentos" ? 2 : known[t.bairro]])), stats: EMPTY_RUN_STATS, ingested: false },
   };
 }
 
@@ -50,23 +50,33 @@ function month(ctx: PlanContext, daily: number, days = 30, size = 1) {
 }
 
 describe("planCollect", () => {
-  it("begins with the sweep of the region, in lots, charging only what was not delivered", () => {
+  it("begins with the sweep of the region, in one run, charging only what was not delivered", () => {
     const p = started(planCollect(base));
     expect(p).toMatchObject({ mode: "varredura", onlyNew: true });
-    expect(p.targets.length).toBeLessThanOrEqual(20);
+    expect(p.targets).toHaveLength(34);
     expect(p.targets.every((t) => t.segment === "usados")).toBe(true);
     expect(p.input).toMatchObject({ onlyNewListings: true, minParking: 2, minPrice: 450_000 });
     expect(p.maxTotalChargeUsd).toBeLessThan(4.5);
     expect(p.reason).toContain("Primeira varredura da região");
   });
 
-  it("a month at US$ 0.40 per 1,000: three sweeps, one without the parking filter, news every day", () => {
-    const { used, log, state } = month(base, 60);
+  it("a month at US$ 0.40 per 1,000: with the monitor proven, a sweep every 10 days, one without the parking filter and news on the other days", () => {
+    const { used, log, state } = month({ ...base, state: { ...EMPTY_STATE, priceNews: 5 } }, 60);
     expect(used).toBeLessThanOrEqual(4.5);
-    expect(log.filter((l) => l.mode === "varredura").reduce((a, l) => a + l.items, 0)).toBeGreaterThan(3 * 1_500);
-    expect(log.filter((l) => l.mode === "novidades").length).toBeGreaterThanOrEqual(26);
+    expect(log.filter((l) => l.mode === "varredura").reduce((a, l) => a + l.items, 0)).toBeGreaterThan(3 * 1_070);
+    expect(log.filter((l) => l.mode === "novidades").length).toBeGreaterThanOrEqual(24);
     expect(state.sweep).toMatchObject({ complete: true, seed: false });
     expect(state.wide).toMatchObject({ complete: true, seed: true });
+  });
+
+  it("until the monitor brings price changes, the spare credit pays for a full sweep every 3 to 5 days", () => {
+    const { used, log } = month(base, 40);
+    const full = log.filter((l) => l.mode === "varredura" && l.items > 1_000).map((l) => l.day);
+    expect(used).toBeLessThanOrEqual(4.5);
+    expect(full.length).toBeGreaterThanOrEqual(7);
+    expect(Math.max(...full.slice(1).map((d, i) => d - full[i]))).toBeLessThanOrEqual(5);
+    // Every day has a sweep or a daily run.
+    expect(new Set(log.map((l) => l.day)).size).toBe(30);
   });
 
   it("never goes above 90% of the credit, even with every run at its cap", () => {
@@ -109,8 +119,6 @@ describe("planCollect", () => {
     const old = { ...state, dailyAt: at(30, 21).toISOString(), sweep: { ...state.sweep!, startedAt: at(20).toISOString(), finishedAt: at(22).toISOString() } };
     const p = started(planCollect({ ...base, state: old, cycleStart: at(31, 0), cycleEnd: at(61, 0), now: at(31) }));
     expect(p).toMatchObject({ mode: "varredura", onlyNew: false, sweep: { seed: false } });
-    // The news of the day go first: the sweep takes the other collection.
-    expect(started(planCollect({ ...base, state: { ...old, dailyAt: null }, cycleStart: at(31, 0), cycleEnd: at(61, 0), now: at(31) })).mode).toBe("novidades");
     expect(p.reason).toContain("início do ciclo");
   });
 
@@ -125,7 +133,7 @@ describe("planCollect", () => {
 
   it("the search without the parking filter only runs with money left after the cycle's sweeps", () => {
     let { state } = month(base, 60, 3);
-    state = { ...state, wide: null };
+    state = { ...state, wide: null, priceNews: 5 };
     const p = started(planCollect({ ...base, state, usedUsd: 0.7, now: at(4) }));
     expect(p).toMatchObject({ mode: "abrangente", onlyNew: true });
     expect(p.input).not.toHaveProperty("minParking");
@@ -133,7 +141,7 @@ describe("planCollect", () => {
   });
 
   it("a robot without the parking filter is sized for what the import drops", () => {
-    expect(started(planCollect({ ...base, actor: ninja, perItemUsd: 0.001 })).targets.find((t) => t.bairro === "Bairro 2")?.expected).toBe(76);
+    expect(started(planCollect({ ...base, actor: ninja, perItemUsd: 0.001 })).targets.find((t) => t.bairro === "Bairro 2")?.expected).toBe(54);
   });
 
   it("uses the portal's spelling in the request only", () => {
@@ -155,7 +163,7 @@ describe("settleRun", () => {
     }
     const again = settleRun(s, { status: "FAILED", items: 0, known, now: at(1) });
     const only = { ...again, sweep: { ...again.sweep!, pending: again.sweep!.pending.filter((t) => t.attempts === 1) } };
-    expect(started(planCollect({ ...base, state: only })).targets.length).toBeLessThanOrEqual(10);
+    expect(started(planCollect({ ...base, state: only })).targets.length).toBeLessThanOrEqual(30);
   });
 
   it("an empty bairro that has listings in the base is asked again and never completes the sweep", () => {

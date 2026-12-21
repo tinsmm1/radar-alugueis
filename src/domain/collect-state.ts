@@ -41,6 +41,9 @@ const sweep = z.object({
 });
 export type Sweep = z.infer<typeof sweep>;
 
+const runStats = z.object({ fetched: z.number(), created: z.number(), updated: z.number(), priceChanges: z.number(), skipped: z.number() });
+export const EMPTY_RUN_STATS: z.infer<typeof runStats> = { fetched: 0, created: 0, updated: 0, priceChanges: 0, skipped: 0 };
+
 const run = z.object({
   id: z.string(),
   mode: z.enum(["varredura", "abrangente", "novidades"]),
@@ -52,7 +55,7 @@ const run = z.object({
   /** Dataset rows already stored: the next step continues from here. */
   offset: z.number(),
   counts: z.record(z.string(), z.number()),
-  created: z.number(),
+  stats: runStats,
   ingested: z.boolean(),
 });
 export type CollectRun = z.infer<typeof run>;
@@ -60,15 +63,19 @@ export type CollectRun = z.infer<typeof run>;
 const credit = z.object({ usedUsd: z.number(), limitUsd: z.number().nullable(), cycleStart: iso, cycleEnd: iso, perItemUsd: z.number(), startFeeUsd: z.number(), activeTasks: z.number(), actor: z.string(), at: iso });
 export type CreditSnapshot = z.infer<typeof credit>;
 
-const state = z.object({ v: z.literal(1), sweep: sweep.nullable(), /** Monthly sweep without the parking filter, for ads that do not state it. */ wide: sweep.nullable(), run: run.nullable(), dailyAt: iso.nullable(), credit: credit.nullable(), note: z.string().nullable() });
+const state = z.object({ v: z.literal(1), sweep: sweep.nullable(), /** Monthly sweep without the parking filter, for ads that do not state it. */ wide: sweep.nullable(), run: run.nullable(), dailyAt: iso.nullable(), /** Price changes brought by daily runs in monitor mode. */ priceNews: z.number(), credit: credit.nullable(), note: z.string().nullable() });
 export type CollectState = z.infer<typeof state>;
 
-export const EMPTY_STATE: CollectState = { v: 1, sweep: null, wide: null, run: null, dailyAt: null, credit: null, note: null };
+export const EMPTY_STATE: CollectState = { v: 1, sweep: null, wide: null, run: null, dailyAt: null, priceNews: 0, credit: null, note: null };
 
 export function readCollectState(raw: unknown): CollectState {
   const res = state.safeParse(raw);
   return res.success ? res.data : EMPTY_STATE;
 }
+
+/** Price changes the daily monitor must bring before it is trusted to find them all. */
+export const PROOF_OF_PRICES = 3;
+export const pricesProven = (s: CollectState) => s.priceNews >= PROOF_OF_PRICES;
 
 /** Rounds a bairro may go without a conclusive answer before the sweep gives up on it. */
 export const MAX_ATTEMPTS = 3;
@@ -91,7 +98,7 @@ export type RunOutcome = {
 export function settleRun(s: CollectState, o: RunOutcome): CollectState {
   const r = s.run;
   if (!r) return s;
-  const next: CollectState = { ...s, run: { ...r, ingested: true } };
+  const next: CollectState = { ...s, run: { ...r, ingested: true }, priceNews: s.priceNews + (r.mode === "novidades" && r.onlyNew ? r.stats.priceChanges : 0) };
   const slot = r.mode === "varredura" ? "sweep" : "wide";
   const open = s[slot];
   if (r.mode === "novidades" || !open || open.finishedAt) return next;

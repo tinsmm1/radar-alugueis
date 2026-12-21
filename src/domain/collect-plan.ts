@@ -1,11 +1,12 @@
 import { FREE_CREDIT_USD, MIN_ITEMS, RESERVE } from "./apify-budget";
 import { collectActor, type ActorJob, type CollectActor, type Segment } from "./collect-actors";
-import { targetKey, type CollectState, type Sweep, type SweepFilters, type SweepTarget } from "./collect-state";
+import { pricesProven, targetKey, type CollectState, type Sweep, type SweepFilters, type SweepTarget } from "./collect-state";
 
 /**
  * Two-mode plan of the bulk collection, sized to the monthly free credit:
  * - "varredura": every listing of the region that matches the filters, in lots of bairros, at the
- *   start of the billing cycle and again every SWEEP_EVERY_DAYS while the credit allows. Later
+ *   start of the billing cycle and again while the credit allows: every SWEEP_EVERY_DAYS once the
+ *   daily monitor has proved that it brings price changes, as often as affordable before. Later
  *   sweeps are the ones that find removals (and price changes, with robots that do not track them);
  * - "abrangente": once a cycle, only with credit left over, the same search without the parking
  *   filter, because the robot leaves out the ads that do not state their parking spaces;
@@ -14,6 +15,8 @@ import { targetKey, type CollectState, type Sweep, type SweepFilters, type Sweep
  * counting everything the account already used.
  */
 export const SWEEP_EVERY_DAYS = 10;
+export const SWEEP_MIN_DAYS = 2;
+export const SWEEP_MAX_DAYS = 30;
 /** A cycle that begins right after a sweep waits this long for its own. */
 export const MIN_DAYS_BETWEEN_SWEEPS = 5;
 /** A sweep left open longer than this starts again. */
@@ -22,17 +25,17 @@ export const SWEEP_STALE_DAYS = 45;
 export const REOPEN_AFTER_DAYS = 3;
 export const HOURS_BETWEEN_DAILY = 20;
 /** Results per day always kept out of the sweeps' reach. */
-export const DAILY_FLOOR = 40;
+export const DAILY_FLOOR = 30;
 export const DAILY_MAX = 400;
-/** Lot of one sweep run: small enough for a failure to cost little. */
-export const LOT_ITEMS = 1_500;
-export const LOT_BAIRROS = 20;
-/** Listings expected in a bairro never swept (about 3,000 in 39 bairros, some half with 2+ parking spaces). */
-export const EXPECTED_PER_BAIRRO = 40;
+/** One run covers the whole region; the lots shrink only after a run cut short. */
+export const LOT_ITEMS = 3_000;
+export const LOT_BAIRROS = 60;
+/** Listings expected in a bairro never swept (1,079 in 42 bairros with the owner's filters, Dec 2026). */
+export const EXPECTED_PER_BAIRRO = 26;
 /** Share of the listings that pass the parking filter: sizes the searches made without it. */
 export const PARKING_SHARE = 0.5;
-const EXPECTED_DEVELOPMENTS = 10;
-const HEADROOM = 1.15;
+const EXPECTED_DEVELOPMENTS = 2;
+const HEADROOM = 1.05;
 const DAY = 86_400_000;
 
 export type PlanContext = {
@@ -95,7 +98,7 @@ function rebase(w: Sweep, ctx: PlanContext): Sweep {
 type Due = { sweep: Sweep; isNew: boolean; why: string };
 
 /** The sweep to work on now, or null when none is due. */
-function dueSweep(ctx: PlanContext): Due | null {
+function dueSweep(ctx: PlanContext, every: number): Due | null {
   const { state, filters, now } = ctx;
   const w = state.sweep;
   if (!w) return { sweep: newSweep(true, filters.bairros, ctx), isNew: true, why: "Primeira varredura da região" };
@@ -111,9 +114,9 @@ function dueSweep(ctx: PlanContext): Due | null {
   if (w.failed.length && !w.reopened && age >= REOPEN_AFTER_DAYS) {
     return { sweep: { ...w, pending: w.failed.map((t) => ({ ...t, attempts: 0 })), failed: [], reopened: true, finishedAt: null }, isNew: false, why: "Nova tentativa nos bairros que não responderam" };
   }
-  const newCycle = new Date(w.finishedAt) < ctx.cycleStart && age >= MIN_DAYS_BETWEEN_SWEEPS;
+  const newCycle = new Date(w.finishedAt) < ctx.cycleStart && age >= Math.min(every, MIN_DAYS_BETWEEN_SWEEPS);
   if (newCycle) return { sweep: newSweep(false, filters.bairros, ctx), isNew: true, why: "Varredura do início do ciclo" };
-  if (age >= SWEEP_EVERY_DAYS) return { sweep: newSweep(false, filters.bairros, ctx), isNew: true, why: "Varredura de revisão, para achar baixas de preço e anúncios retirados" };
+  if (age >= every) return { sweep: newSweep(false, filters.bairros, ctx), isNew: true, why: "Varredura de revisão, para achar baixas de preço e anúncios retirados" };
   return null;
 }
 
@@ -178,25 +181,28 @@ export function planCollect(ctx: PlanContext): CollectPlan {
     };
   };
 
-  const due = dueSweep(ctx);
-  // The first sweep comes before everything; later ones share the two collections of the day with the news.
-  const dailyDue = !ctx.state.dailyAt || days(ctx.state.dailyAt, now) * 24 >= HOURS_BETWEEN_DAILY;
+  // Until the monitor mode proves that it reports price changes, the spare credit goes to closer sweeps.
+  const cycleSweep = fullUsd(targetsOf(filters.bairros, ctx));
+  const affordable = Math.max(0, Math.floor(sweepUsd / cycleSweep));
+  const pace = sweepUsd > 0 ? Math.ceil((daysLeft * cycleSweep) / sweepUsd) : SWEEP_MAX_DAYS;
+  const every = Math.min(SWEEP_MAX_DAYS, Math.max(actor.tracksPrices && pricesProven(ctx.state) ? SWEEP_EVERY_DAYS : SWEEP_MIN_DAYS, pace));
+  const due = dueSweep(ctx, every);
+  // A sweep brings the news of its day too.
+  const covered = [ctx.state.dailyAt, ctx.state.sweep?.startedAt].filter((d): d is string => Boolean(d));
+  const dailyDue = covered.every((d) => days(d, now) * 24 >= HOURS_BETWEEN_DAILY);
   let waiting = "";
-  let promised = 0;
   if (due) {
     // With a robot that reports price changes daily, a later sweep only helps when it is complete.
     const worthIt = !due.isNew || due.sweep.seed || !actor.tracksPrices || fullUsd(due.sweep.pending) <= sweepUsd;
     const plan = worthIt ? lotRun(due, "varredura", sweepUsd) : null;
-    if (plan && (due.sweep.seed || !dailyDue)) return plan;
-    if (plan) promised = Math.min(sweepUsd, fullUsd(due.sweep.pending));
-    waiting = plan ? " A varredura segue na próxima coleta." : worthIt ? " A varredura continua quando houver crédito." : " A próxima varredura completa espera o próximo ciclo, por falta de crédito neste.";
+    if (plan) return plan;
+    waiting = worthIt ? " A varredura continua quando houver crédito." : " A próxima varredura completa espera o próximo ciclo, por falta de crédito neste.";
   }
 
   // Money of the sweeps still to come in this cycle; the rest is spread over the days.
   const finished = ctx.state.sweep?.finishedAt;
-  const cycleSweep = fullUsd(targetsOf(filters.bairros, ctx));
-  const upcoming = due || !finished ? 0 : Math.max(0, Math.ceil((days(finished, ctx.cycleEnd) - SWEEP_EVERY_DAYS) / SWEEP_EVERY_DAYS));
-  const reserved = promised + (actor.tracksPrices ? Math.min(upcoming, Math.max(0, Math.floor(sweepUsd / cycleSweep))) * cycleSweep : Math.min(upcoming * cycleSweep, Math.max(0, sweepUsd)));
+  const upcoming = due || !finished ? 0 : Math.max(0, Math.ceil((days(finished, ctx.cycleEnd) - every) / every));
+  const reserved = actor.tracksPrices ? Math.min(upcoming, affordable) * cycleSweep : Math.min(upcoming * cycleSweep, Math.max(0, sweepUsd));
 
   const wide = due ? null : dueWide(ctx);
   if (wide && fullUsd(wide.sweep.pending) <= sweepUsd - reserved) {
@@ -205,7 +211,7 @@ export function planCollect(ctx: PlanContext): CollectPlan {
   }
 
   const open = { ...kept, sweep: due && !due.isNew && !due.sweep.reopened ? due.sweep : kept.sweep };
-  if (!dailyDue) return { run: false, reason: `Novidades de hoje já buscadas.${waiting}`, ...open };
+  if (!dailyDue) return { run: false, reason: `Os anúncios de hoje já foram buscados.${waiting}`, ...open };
   const maxItems = Math.min(DAILY_MAX, itemsFor((left - reserved) / daysLeft));
   if (maxItems < MIN_ITEMS) return { run: false, reason: `Crédito restante pequeno demais para as novidades de hoje.${waiting}`, ...open };
   // Rotated every day: when the cap cuts a run short, the bairros left out change.
