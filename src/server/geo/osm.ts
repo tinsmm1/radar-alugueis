@@ -1,11 +1,11 @@
 import "server-only";
 import { VectorTile, type VectorTileFeature } from "@mapbox/vector-tile";
 import { PbfReader } from "pbf";
-import { eq, sql } from "drizzle-orm";
+import { eq, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { areas, layers, urbanFeatures } from "@/db/schema";
 import { BH_BBOX, tilesFor } from "@/domain/geo";
-import { OSM_SOURCE, type UrbanKind } from "@/domain/layers";
+import { BUS_STOP_KIND, OSM_SOURCE, type UrbanKind } from "@/domain/layers";
 import { normalizeText } from "@/domain/text";
 import { safeFetch } from "../http";
 import { assignBairroRegionals } from "./regionais";
@@ -105,8 +105,8 @@ export async function loadOsmStep(deadline: number): Promise<{ done: boolean; in
   let cursor = (state?.status === "carregando" ? (state.cursor as { index: number; template: string } | null) : null) ?? null;
   if (!cursor) {
     cursor = { index: 0, template: await tileUrlTemplate() };
-    // A full reload replaces every urban feature (intentional: the layer is rebuilt from tiles).
-    await db.delete(urbanFeatures).where(sql`true`);
+    // A full reload replaces every OSM feature (rebuilt from tiles); bus stops come from another source.
+    await db.delete(urbanFeatures).where(ne(urbanFeatures.kind, BUS_STOP_KIND));
     await db.delete(areas).where(eq(areas.source, "osm"));
     await db
       .insert(layers)
@@ -135,7 +135,7 @@ export async function loadOsmStep(deadline: number): Promise<{ done: boolean; in
     await db.update(layers).set({ cursor }).where(eq(layers.key, "osm"));
   }
   if (cursor.index >= tiles.length) {
-    const [count] = await db.select({ n: sql<number>`count(*)::int` }).from(urbanFeatures);
+    const [count] = await db.select({ n: sql<number>`count(*)::int` }).from(urbanFeatures).where(ne(urbanFeatures.kind, BUS_STOP_KIND));
     await assignBairroRegionals();
     await db.update(layers).set({ status: "ok", cursor: null, featureCount: count?.n ?? 0, refreshedAt: new Date(), sourceDate: new Date().toISOString().slice(0, 10) }).where(eq(layers.key, "osm"));
     return { done: true, index: tiles.length, total: tiles.length };

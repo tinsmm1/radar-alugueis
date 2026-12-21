@@ -39,6 +39,12 @@ export const URBAN_KINDS = [
 ] as const;
 export type UrbanKind = (typeof URBAN_KINDS)[number];
 
+/**
+ * Bus stops (PBH) share the `urban_features` table but are not an OpenStreetMap kind: kept out of
+ * URBAN_KINDS so the location analysis ignores them and the OSM reload preserves them.
+ */
+export const BUS_STOP_KIND = "ponto_onibus";
+
 export const URBAN_LABEL: Record<UrbanKind, string> = {
   curso_dagua: "Rio ou córrego (aberto)",
   curso_dagua_canalizado: "Córrego canalizado",
