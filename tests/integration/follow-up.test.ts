@@ -37,33 +37,35 @@ describe("follow-up, alerts and evaluation", () => {
     await ensureSeeded();
   });
 
-  it("a later change of another cost does not erase a rent drop", async () => {
+  it("a later change of another cost does not erase a price drop", async () => {
     const s = await source("p-drop");
-    const base = one({ externalId: "K1", neighborhood: "Carmo", street: "Rua Grão Pará", number: "10", rentCents: 300_000, condoCents: 50_000 });
+    const base = one({ externalId: "K1", neighborhood: "Carmo", street: "Rua Grão Pará", number: "10", salePriceCents: 60_000_000, condoCents: 50_000 });
     await storeListings(s, [base], {}, { fullSnapshot: false, now: new Date(T0) });
-    await storeListings(s, [{ ...base, rentCents: 270_000 }], {}, { fullSnapshot: false, now: new Date(T0 + day) });
-    await storeListings(s, [{ ...base, rentCents: 270_000, condoCents: 52_000 }], {}, { fullSnapshot: false, now: new Date(T0 + 3 * day) });
+    await storeListings(s, [{ ...base, salePriceCents: 54_000_000 }], {}, { fullSnapshot: false, now: new Date(T0 + day) });
+    await storeListings(s, [{ ...base, salePriceCents: 54_000_000, condoCents: 52_000 }], {}, { fullSnapshot: false, now: new Date(T0 + 3 * day) });
     const p = await propertyOf("K1");
-    expect(p.dropBp).toBe(1000);
-    expect(p.droppedAt?.getTime()).toBe(T0 + day);
+    expect(p.saleDropBp).toBe(1000);
+    expect(p.saleDroppedAt?.getTime()).toBe(T0 + day);
   });
 
-  it("'novo' follows the mode: a rental that starts being sold reaches buy searches, not rent ones", async () => {
+  it("rent never enters: rent-only listings are ignored and a listing with both deals keeps the sale", async () => {
     const db = getDb();
     const s = await source("p-novo");
     const home = one({ externalId: "N1", neighborhood: "Gutierrez", street: "Rua Lavras", number: "5", rentCents: 280_000, purposes: ["aluguel"], salePriceCents: null });
-    await storeListings(s, [home], {}, { fullSnapshot: false, now: new Date(T0) });
-    await db.insert(savedSearches).values([{ name: "Gutierrez compra", query: "modo=compra&bairros=Gutierrez" }, { name: "Gutierrez aluguel", query: "bairros=Gutierrez" }]);
-    await storeListings(s, [{ ...home, purposes: ["aluguel", "compra"], salePriceCents: 70_000_000 }], {}, { fullSnapshot: false, now: new Date(T0 + day) });
+    expect(await storeListings(s, [home], {}, { fullSnapshot: false, now: new Date(T0) })).toMatchObject({ fetched: 0, created: 0 });
+    expect(await db.select().from(listings).where(eq(listings.externalId, "N1"))).toHaveLength(0);
+    await db.insert(savedSearches).values({ name: "Gutierrez", query: "bairros=Gutierrez" });
+    const sale = { ...home, purposes: ["aluguel", "compra"] as NormalizedListing["purposes"], salePriceCents: 70_000_000 };
+    await storeListings(s, [sale], {}, { fullSnapshot: false, now: new Date(T0 + day) });
     const p = await propertyOf("N1");
-    const notes = await db.select().from(notifications).where(and(eq(notifications.propertyId, p.id), eq(notifications.kind, "novo")));
-    expect(notes.map((n) => (n.payload as { search: string }).search)).toEqual(["Gutierrez compra"]);
-    // A second agency advertising the same home is not news for the rent search.
+    expect(p).toMatchObject({ forRent: false, rentCents: null, forSale: true, salePriceCents: 70_000_000 });
+    const news = () => db.select().from(notifications).where(and(eq(notifications.propertyId, p.id), eq(notifications.kind, "novo")));
+    expect((await news()).map((n) => (n.payload as { search: string }).search)).toEqual(["Gutierrez"]);
+    // A second agency advertising the same home is not news.
     const other = await source("p-novo-b");
-    await storeListings(other, [{ ...home, externalId: "N1-B", rentCents: 279_000 }], {}, { fullSnapshot: false, now: new Date(T0 + 2 * day) });
+    await storeListings(other, [{ ...sale, externalId: "N1-B", salePriceCents: 69_900_000 }], {}, { fullSnapshot: false, now: new Date(T0 + 2 * day) });
     expect((await propertyOf("N1-B")).id).toBe(p.id);
-    const after = await db.select().from(notifications).where(and(eq(notifications.propertyId, p.id), eq(notifications.kind, "novo")));
-    expect(after).toHaveLength(1);
+    expect(await news()).toHaveLength(1);
   });
 
   it("price target: notified once when reached, again only if it falls further; demo ignored", async () => {
@@ -90,7 +92,7 @@ describe("follow-up, alerts and evaluation", () => {
     const db = getDb();
     const a = await source("p-merge-a");
     const b = await source("p-merge-b");
-    const home = one({ externalId: "M1", neighborhood: "Anchieta", street: "Rua Itapeva", number: "300", rentCents: 320_000 });
+    const home = one({ externalId: "M1", neighborhood: "Anchieta", street: "Rua Itapeva", number: "300", salePriceCents: 65_000_000 });
     await storeListings(a, [home], {}, { fullSnapshot: false, now: new Date(T0) });
     // The same home first arrives without an address (not merged), then with it (merged).
     await storeListings(b, [{ ...home, externalId: "M2", street: null, number: null, lat: null, lng: null, title: "Outro título qualquer" }], {}, { fullSnapshot: false, now: new Date(T0) });
@@ -99,7 +101,7 @@ describe("follow-up, alerts and evaluation", () => {
     expect(first.id).not.toBe(second.id);
     const [list] = await db.select().from(favoriteLists).limit(1);
     await db.insert(favorites).values({ listId: list.id, propertyId: second.id });
-    await db.insert(priceWatches).values({ propertyId: second.id, mode: "aluguel", targetCents: 300_000 });
+    await db.insert(priceWatches).values({ propertyId: second.id, mode: "compra", targetCents: 60_000_000 });
     await storeListings(b, [{ ...home, externalId: "M2" }], {}, { fullSnapshot: false, now: new Date(T0 + day) });
     const merged = await propertyOf("M2");
     expect(merged.id).toBe(first.id);
@@ -108,22 +110,20 @@ describe("follow-up, alerts and evaluation", () => {
     expect(await db.select().from(priceWatches).where(eq(priceWatches.propertyId, first.id))).toHaveLength(1);
   });
 
-  it("evaluations are stored per mode with grade parts, pros and cons", async () => {
+  it("evaluations are stored with grade parts, pros and cons", async () => {
     const s = await source("p-eval");
     const homes = Array.from({ length: 8 }, (_, i) =>
-      one({ externalId: `E${i}`, neighborhood: "Prado", street: `Rua Eval ${i}`, number: String(i + 1), bedrooms: 2, areaM2: 60, rentCents: 200_000 + i * 20_000, salePriceCents: 40_000_000 + i * 2_000_000, purposes: ["aluguel", "compra"], lat: -19.93 - i * 0.001, lng: -43.96 }),
+      one({ externalId: `E${i}`, neighborhood: "Prado", street: `Rua Eval ${i}`, number: String(i + 1), bedrooms: 2, areaM2: 60, salePriceCents: 40_000_000 + i * 4_000_000, lat: -19.93 - i * 0.001, lng: -43.96 }),
     );
     await storeListings(s, homes, {}, { fullSnapshot: false, now: new Date(T0) });
     await refreshOpportunities(new Date(T0 + day));
     const cheap = await propertyOf("E0");
     const dear = await propertyOf("E7");
-    expect(cheap.rentEvalScore).not.toBeNull();
-    expect(cheap.saleEvalScore).not.toBeNull();
-    expect(cheap.rentEvalScore!).toBeGreaterThan(dear.rentEvalScore!);
-    const ev = cheap.rentEval as { grade: string; parts: Array<{ key: string }>; pros: string[] };
-    expect(ev.parts.map((p) => p.key)).toEqual(["preco", "custos", "risco", "conveniencia", "imovel"]);
+    expect(cheap.saleEvalScore!).toBeGreaterThan(dear.saleEvalScore!);
+    expect(cheap).toMatchObject({ rentEval: null, rentEvalScore: null, estRentCents: null, grossYieldBp: null });
+    const ev = cheap.saleEval as { grade: string; parts: Array<{ key: string }>; pros: string[] };
+    expect(ev.parts.map((p) => p.key)).toEqual(expect.arrayContaining(["preco", "custos", "imovel"]));
     expect(ev.pros.join(" ")).toMatch(/abaixo da mediana/);
-    expect((dear.saleEval as { parts: Array<{ key: string }> }).parts.map((p) => p.key)).toContain("rendimento");
   });
 
   it("Telegram digests are split by whole items under the limit", () => {

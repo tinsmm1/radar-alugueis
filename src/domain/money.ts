@@ -4,32 +4,32 @@ const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL",
 const BRL_CENTS = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2 });
 const NUM = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
 
-/** R$ 2.500 (no cents, for cards); null → "—". */
+/** R$ 2.500 (no cents, for cards); null → "n/d". */
 export function brl(cents: number | null | undefined): string {
-  return cents == null ? "—" : BRL.format(Math.round(cents / 100)).replace(/ /g, " ");
+  return cents == null ? "n/d" : BRL.format(Math.round(cents / 100)).replace(/ /g, " ");
 }
 
 /** R$ 2.500,00 (with cents, for breakdowns). */
 export function brlCents(cents: number | null | undefined): string {
-  return cents == null ? "—" : BRL_CENTS.format(cents / 100).replace(/ /g, " ");
+  return cents == null ? "n/d" : BRL_CENTS.format(cents / 100).replace(/ /g, " ");
 }
 
 export function m2(value: number | null | undefined): string {
-  return value == null ? "—" : `${NUM.format(value)} m²`;
+  return value == null ? "n/d" : `${NUM.format(value)} m²`;
 }
 
 export function num(value: number | null | undefined, digits = 1): string {
-  return value == null ? "—" : new Intl.NumberFormat("pt-BR", { maximumFractionDigits: digits }).format(value);
+  return value == null ? "n/d" : new Intl.NumberFormat("pt-BR", { maximumFractionDigits: digits }).format(value);
 }
 
 /** Basis points (hundredths of a percent) → "12,5%". */
 export function pctBp(bp: number | null | undefined): string {
-  return bp == null ? "—" : `${num(bp / 100)}%`;
+  return bp == null ? "n/d" : `${num(bp / 100)}%`;
 }
 
 /** Distance in metres → "180 m" / "1,2 km". */
 export function meters(value: number | null | undefined): string {
-  if (value == null) return "—";
+  if (value == null) return "n/d";
   return value < 1000 ? `${Math.round(value / 10) * 10} m` : `${num(value / 1000)} km`;
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { compareListings, groupDuplicates, streetKey, type DedupCandidate } from "./dedup";
-import { activeCount, describeFilter, EMPTY_FILTER, filterFromParams, filterSchema, filterToParams } from "./filters";
+import { activeCount, describeFilter, EMPTY_FILTER, filterFromParams, filterSchema, filterToParams, PRESET_FILTER, searchHref } from "./filters";
 import { haversine, hornSlopePercent, parseBbox, terrariumElevation, tileOf, tilesFor } from "./geo";
 import { classLevel } from "./layers";
 import { dropBp, priceChanged, reconcileMissing, type Known } from "./lifecycle";
@@ -68,23 +68,37 @@ describe("lifecycle", () => {
 
 describe("filters", () => {
   it("round-trips through the URL", () => {
-    const f = filterSchema.parse({ q: "savassi", bairros: ["Savassi", "Lourdes"], perto: "-19.93,-43.93", raioKm: 1.5, totalMax: 5000, quartosMin: 2, tipos: ["apartamento"], caracteristicas: ["elevador"], reducao: true, riscoMax: "moderado", ordem: "menor_m2" });
+    const f = filterSchema.parse({ q: "savassi", bairros: ["Savassi", "Lourdes"], perto: "-19.93,-43.93", raioKm: 1.5, precoMax: 700_000, quartosMin: 2, tipos: ["apartamento"], caracteristicas: ["elevador"], reducao: true, riscoMax: "moderado", ordem: "menor_preco_m2" });
     expect(filterFromParams(filterToParams(f))).toEqual(f);
   });
   it("drops invalid parts only", () => {
     const f = filterFromParams(new URLSearchParams("quartosMin=99&bairros=Centro&tipos=castelo&ordem=x"));
-    expect(f).toEqual({ ...EMPTY_FILTER, bairros: ["Centro"] });
+    expect(f).toEqual({ ...PRESET_FILTER, bairros: ["Centro"] });
   });
-  it("counts and describes", () => {
-    const f = filterSchema.parse({ bairros: ["Centro"], aluguelMax: 3000, caracteristicas: ["piscina"], anunciante: "proprietario" });
-    expect(activeCount(f)).toBe(4);
-    expect(describeFilter(f)).toBe("Alugar · Centro · aluguel ≤ R$ 3.000 · Piscina · direto com proprietário");
-    expect(describeFilter(EMPTY_FILTER)).toBe("Alugar: todos os imóveis");
-    const buy = filterSchema.parse({ modo: "compra", precoMax: 600_000, precoM2Max: 8000, rendimentoMin: 5.5, ordem: "maior_rendimento" });
-    expect(describeFilter(buy)).toBe("Comprar · preço ≤ R$ 600.000 · até R$ 8.000/m² · rendimento ≥ 5,5% a.a.");
-    expect(activeCount(buy)).toBe(3);
-    expect(filterFromParams(filterToParams(buy))).toEqual(buy);
-    expect(filterToParams(EMPTY_FILTER).toString()).toBe("");
+  it("old rent links are read as buying; rent criteria and other types are ignored", () => {
+    const f = filterFromParams(new URLSearchParams("modo=aluguel&aluguelMax=3000&totalMax=4000&tipos=casa,cobertura,loft&bairros=Sion&ordem=menor_aluguel"));
+    expect(f).toEqual({ ...PRESET_FILTER, modo: "compra", bairros: ["Sion"], tipos: ["cobertura"] });
+  });
+  it("the owner's price range, 2+ bedrooms and 2+ parking spaces apply unless the owner removes them", () => {
+    const read = (q: string) => filterFromParams(new URLSearchParams(q));
+    expect(read("")).toEqual(PRESET_FILTER);
+    expect(filterToParams(PRESET_FILTER).toString()).toBe("");
+    expect(describeFilter(PRESET_FILTER)).toBe("preço R$ 450.000 a R$ 700.000 · quartos ≥ 2 · 2+ vagas");
+    const any = read("vagasMin=0&quartosMin=3");
+    expect([any.vagasMin, any.quartosMin]).toEqual([undefined, 3]);
+    expect(filterToParams(any).toString()).toBe("quartosMin=3&vagasMin=0");
+    expect(read("precoMin=0&precoMax=650000")).toMatchObject({ precoMax: 650_000 });
+    expect(read("precoMin=0").precoMin).toBeUndefined();
+    expect(filterFromParams(filterToParams(EMPTY_FILTER))).toEqual(EMPTY_FILTER);
+    expect(describeFilter(read("semVaga=1"))).toBe("preço R$ 450.000 a R$ 700.000 · quartos ≥ 2 · vaga não informada");
+  });
+  it("counts, describes and links", () => {
+    expect(describeFilter(EMPTY_FILTER)).toBe("Todos os imóveis");
+    const f = filterSchema.parse({ bairros: ["Centro"], precoMax: 600_000, precoM2Max: 8000, caracteristicas: ["piscina"], anunciante: "proprietario" });
+    expect(describeFilter(f)).toBe("Centro · preço ≤ R$ 600.000 · até R$ 8.000/m² · Piscina · direto com proprietário");
+    expect(activeCount(f)).toBe(5);
+    expect(searchHref()).toBe("/buscar");
+    expect(searchHref({ bairros: ["Sion"], ordem: "recentes" })).toBe("/buscar?ordem=recentes&bairros=Sion");
   });
 });
 
@@ -123,14 +137,10 @@ describe("opportunities", () => {
     expect(belowMarket({ ...cheap, costPerM2: 5_200 }, stats)).toBeNull();
     expect(belowMarket({ ...cheap, neighborhood: "Outro", regional: "Outra" }, stats)).toBeNull();
   });
-  it("comparable median (for rent estimates) and high-yield signal", () => {
+  it("comparable median", () => {
     const stats = buildStats(market);
     expect(comparableMedian({ ...market[0], id: 99, costPerM2: null }, stats, false)).toMatchObject({ scope: "bairro", comparables: 8, median: 5_350 });
     expect(comparableMedian({ ...market[0], neighborhood: "X", regional: "Y" }, stats)).toBeNull();
-    const now = new Date("2026-11-13T12:00:00Z");
-    const o = opportunity({ dropBp: null, droppedAt: null, firstSeenAt: new Date("2026-10-01T00:00:00Z"), below: null, yieldBp: 720 }, now);
-    expect(o.signals).toEqual([{ kind: "alto_rendimento", yieldBp: 720 }]);
-    expect(opportunity({ dropBp: null, droppedAt: null, firstSeenAt: new Date("2026-10-01T00:00:00Z"), below: null, yieldBp: 450 }, now).signals).toEqual([]);
   });
 
   it("score combines drop, market and freshness", () => {

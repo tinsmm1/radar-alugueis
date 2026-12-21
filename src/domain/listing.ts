@@ -1,19 +1,8 @@
 import { z } from "zod";
+import { PROPERTY_TYPES } from "./property-type";
 import { normalizeText, scrubContacts } from "./text";
 
-export const PROPERTY_TYPES = ["apartamento", "casa", "cobertura", "area_privativa", "loft", "kitnet", "duplex", "casa_condominio"] as const;
-export type PropertyType = (typeof PROPERTY_TYPES)[number];
-
-export const TYPE_LABEL: Record<PropertyType, string> = {
-  apartamento: "Apartamento",
-  casa: "Casa",
-  cobertura: "Cobertura",
-  area_privativa: "Área privativa",
-  loft: "Loft",
-  kitnet: "Kitnet/studio",
-  duplex: "Duplex",
-  casa_condominio: "Casa em condomínio",
-};
+export { classifyType, normalizeType, PROPERTY_TYPES, TYPE_LABEL, typeLabel, type PropertyType, type TypeVerdict } from "./property-type";
 
 /** The 18 special features of the product, in display order. */
 export const FEATURES = [
@@ -96,27 +85,11 @@ export function detectFeatures(...texts: Array<string | null | undefined>): Feat
   return FEATURES.filter((f) => found.has(f));
 }
 
-/** Free-text or VRSync type → product type; unknown or non-residential → null. */
-export function normalizeType(...hints: Array<string | null | undefined>): PropertyType | null {
-  const t = normalizeText(hints.filter(Boolean).join(" "));
-  if (!t) return null;
-  if (/\b(cobertura|penthouse)\b/.test(t)) return "cobertura";
-  if (/\b(casa em condominio|condo house|sobrado em condominio|casa de condominio)\b/.test(t)) return "casa_condominio";
-  if (/\b(area privativa|garden)\b/.test(t)) return "area_privativa";
-  if (/\b(kitnet|kitinete|studio|estudio|conjugado|flat)\b/.test(t)) return "kitnet";
-  if (/\b(loft)\b/.test(t)) return "loft";
-  if (/\b(duplex|triplex)\b/.test(t)) return "duplex";
-  if (/\b(apartamento|apartment|apto)\b/.test(t)) return "apartamento";
-  if (/\b(casa|home|house|sobrado|residencia)\b/.test(t)) return "casa";
-  return null;
-}
-
 export type AdvertiserType = "imobiliaria" | "proprietario";
 
-/** The two products of the hub: renting and buying. A listing may offer both. */
+/** Deals stored in the database. The Radar only buys: "aluguel" survives in old rows and is never collected. */
 export const MODES = ["aluguel", "compra"] as const;
 export type Mode = (typeof MODES)[number];
-export const MODE_LABEL: Record<Mode, string> = { aluguel: "Alugar", compra: "Comprar" };
 export type IptuPeriod = "mensal" | "anual";
 
 /** One listing after normalization; every unknown stays null (never 0). */
@@ -161,7 +134,7 @@ export const normalizedListingSchema = z.object({
 export type NormalizedListing = z.infer<typeof normalizedListingSchema>;
 
 export const EMPTY_LISTING: Omit<NormalizedListing, "externalId"> = {
-  purposes: ["aluguel"], salePriceCents: null,
+  purposes: ["compra"], salePriceCents: null,
   url: null, title: null, description: null, type: null, rentCents: null, condoCents: null, iptuCents: null, iptuPeriod: null,
   otherFeesCents: null, feesNote: null, areaM2: null, bedrooms: null, suites: null, bathrooms: null, parking: null, features: [],
   advertiserType: null, advertiserName: null, photos: [], street: null, number: null, neighborhood: null, city: null, postalCode: null,
@@ -173,12 +146,20 @@ export function inScope(l: Pick<NormalizedListing, "city">): boolean {
   return !l.city || normalizeText(l.city) === "belo horizonte";
 }
 
+/** Counted reason of a listing without a sale offer. */
+export const RENT_ONLY = "só para aluguel";
+
+/** The sale side of a listing (the rent is dropped), or null when it is not for sale or has no asking price. */
+export function saleOnly(l: NormalizedListing): NormalizedListing | null {
+  if (!l.purposes.includes("compra") || l.salePriceCents == null) return null;
+  return { ...l, purposes: ["compra"], rentCents: null };
+}
+
 /** Fills features implied by fields (suite count, cobertura type), dedupes, and strips contact data from text. */
 export function withImpliedFeatures(l: NormalizedListing): NormalizedListing {
   const set = new Set<Feature>(l.features);
   if ((l.suites ?? 0) > 0) set.add("suite");
   if (l.type === "cobertura") set.add("cobertura");
   if (l.type === "area_privativa") set.add("area_privativa");
-  if (l.type === "casa_condominio") set.add("condominio_fechado");
   return { ...l, title: l.title && scrubContacts(l.title), description: l.description && scrubContacts(l.description), features: FEATURES.filter((f) => set.has(f)) };
 }

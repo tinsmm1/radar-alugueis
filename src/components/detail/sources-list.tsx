@@ -15,12 +15,12 @@ const STATUS_CLASS: Record<ListingStatus, string> = {
 
 /** Every listing of the property: source, price, link, advertiser, first seen, last verified, status. */
 export function SourcesList({ listings }: { listings: ListingRow[] }) {
-  const lowest = Math.min(...listings.filter((l) => l.status !== "indisponivel" && l.rentCents != null).map((l) => l.rentCents!));
+  const lowest = Math.min(...listings.filter((l) => l.status !== "indisponivel" && l.salePriceCents != null).map((l) => l.salePriceCents!));
   return (
     <ul className="divide-y rounded-xl border">
       {listings.map((l) => {
         const status = l.status as ListingStatus;
-        const best = l.rentCents === lowest && listings.length > 1;
+        const best = l.salePriceCents === lowest && listings.length > 1;
         return (
           <li key={l.id} className="flex flex-col gap-2 p-3.5 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0 space-y-1">
@@ -39,8 +39,7 @@ export function SourcesList({ listings }: { listings: ListingRow[] }) {
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-3 sm:flex-col sm:items-end sm:gap-1">
-              {l.rentCents != null && <span className="text-base font-semibold tabular-nums">{brl(l.rentCents)}<span className="text-xs font-normal text-muted-foreground">/mês</span></span>}
-              {l.salePriceCents != null && <span className="text-base font-semibold tabular-nums">{brl(l.salePriceCents)}<span className="text-xs font-normal text-muted-foreground"> venda</span></span>}
+              {l.salePriceCents != null && <span className="text-base font-semibold tabular-nums">{brl(l.salePriceCents)}</span>}
               {l.url ? (
                 <a href={l.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
                   Anúncio original <ExternalLink className="size-3" />

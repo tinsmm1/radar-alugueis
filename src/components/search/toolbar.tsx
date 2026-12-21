@@ -1,9 +1,9 @@
 "use client";
-import { Columns2, List, Map as MapIcon, SlidersHorizontal } from "lucide-react";
+import { Columns2, List, Map as MapIcon, Plus, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { activeCount, SORT_LABEL, SORTS_BY_MODE, type Sort } from "@/domain/filters";
+import { activeCount, PRESET, SORT_LABEL, SORTS, type Sort } from "@/domain/filters";
 import { cn } from "@/lib/utils";
 import { FilterPanel, type Facets } from "./filter-panel";
 import { SaveSearchDialog } from "./save-search-dialog";
@@ -25,8 +25,54 @@ export function ViewToggle({ className }: { className?: string }) {
   );
 }
 
+/** The owner's fixed criteria as chips: on by default, one tap removes them for this search or puts them back. */
+function PresetChips({ noParking }: { noParking: number }) {
+  const { filter: f, update } = useFilterNav();
+  const mil = (v: number) => `R$ ${v.toLocaleString("pt-BR")}`;
+  const hasPrice = f.precoMin != null || f.precoMax != null;
+  const [min, max] = hasPrice ? [f.precoMin, f.precoMax] : [PRESET.precoMin, PRESET.precoMax];
+  const price = min != null && max != null ? `${mil(min)} a ${mil(max)}` : min != null ? `A partir de ${mil(min)}` : `Até ${mil(max!)}`;
+  const chips = [
+    { key: "preco", text: price, on: hasPrice, set: (on: boolean) => update({ precoMin: on ? PRESET.precoMin : undefined, precoMax: on ? PRESET.precoMax : undefined }) },
+    { key: "quartos", text: `${f.quartosMin ?? PRESET.quartosMin}+ quartos`, on: f.quartosMin != null, set: (on: boolean) => update({ quartosMin: on ? PRESET.quartosMin : undefined }) },
+    f.semVaga
+      ? { key: "vagas", text: "Vaga não informada", on: true, set: () => update({ semVaga: false, vagasMin: PRESET.vagasMin }) }
+      : { key: "vagas", text: `${f.vagasMin ?? PRESET.vagasMin}+ vagas`, on: f.vagasMin != null, set: (on: boolean) => update({ vagasMin: on ? PRESET.vagasMin : undefined }) },
+  ];
+  return (
+    <div className="flex w-full flex-wrap items-center gap-1.5 text-xs">
+      {chips.map((c) => (
+        <button
+          key={c.key}
+          type="button"
+          aria-pressed={c.on}
+          aria-label={c.on ? `Remover ${c.text}` : `Exigir ${c.text}`}
+          onClick={() => c.set(!c.on)}
+          className={cn("inline-flex h-7 items-center gap-1 rounded-full border px-2.5 font-medium", c.on ? "border-primary bg-primary text-primary-foreground" : "border-dashed text-muted-foreground hover:text-foreground")}
+        >
+          {c.text}
+          {c.on ? <X className="size-3" aria-hidden /> : <Plus className="size-3" aria-hidden />}
+        </button>
+      ))}
+      <button
+        type="button"
+        aria-pressed={(f.quartosMin ?? 0) >= 3}
+        onClick={() => update({ quartosMin: (f.quartosMin ?? 0) >= 3 ? PRESET.quartosMin : 3 })}
+        className={cn("inline-flex h-7 items-center rounded-full border px-2.5 font-medium", (f.quartosMin ?? 0) >= 3 ? "border-primary bg-accent text-accent-foreground" : "bg-card hover:bg-accent")}
+      >
+        Só 3 quartos ou mais
+      </button>
+      {noParking > 0 && (
+        <button type="button" onClick={() => update({ semVaga: true })} className="px-1 font-medium text-primary hover:underline">
+          {noParking.toLocaleString("pt-BR")} sem vaga informada
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** Results bar: count, mobile filters (sheet), sort, view and "save search". */
-export function Toolbar({ total, facets }: { total: number; facets: Facets }) {
+export function Toolbar({ total, noParking, facets }: { total: number; noParking: number; facets: Facets }) {
   const { filter, update, pending } = useFilterNav();
   const n = activeCount(filter) + (filter.bbox ? 1 : 0);
   return (
@@ -58,7 +104,7 @@ export function Toolbar({ total, facets }: { total: number; facets: Facets }) {
           <SelectValue />
         </SelectTrigger>
         <SelectContent align="end">
-          {SORTS_BY_MODE[filter.modo].map((s) => (
+          {SORTS.map((s) => (
             <SelectItem key={s} value={s}>
               {SORT_LABEL[s]}
             </SelectItem>
@@ -67,6 +113,7 @@ export function Toolbar({ total, facets }: { total: number; facets: Facets }) {
       </Select>
       <ViewToggle />
       <SaveSearchDialog />
+      <PresetChips noParking={noParking} />
     </div>
   );
 }

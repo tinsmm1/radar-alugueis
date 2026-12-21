@@ -1,7 +1,7 @@
 "use client";
 import { Building2, CircleDollarSign, ListFilter, MapPinned, Sparkles, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { activeCount, type Filter } from "@/domain/filters";
+import { activeCount, filterToParams, type Filter } from "@/domain/filters";
 import { FEATURE_LABEL, FEATURES, PROPERTY_TYPES, TYPE_LABEL } from "@/domain/listing";
 import { ChoiceChips, Chip, Field, MinCount, RangeInput, Section, SwitchRow } from "./fields";
 import { BairroPicker, DistancePicker, RegionalChips, type Facet } from "./location-pickers";
@@ -14,9 +14,9 @@ const SOURCE_NAME: Record<string, string> = { demo: "Demonstração A", "demo-b"
 function counts(f: Filter) {
   const n = (...v: unknown[]) => v.filter((x) => (Array.isArray(x) ? x.length > 0 : x != null && x !== false && x !== "")).length;
   return {
-    fin: n(f.aluguelMin, f.aluguelMax, f.condoMin, f.condoMax, f.iptuMin, f.iptuMax, f.totalMin, f.totalMax, f.m2Max, f.custoCompleto, f.precoMin, f.precoMax, f.precoM2Max, f.rendimentoMin),
+    fin: n(f.condoMin, f.condoMax, f.iptuMin, f.iptuMax, f.custoCompleto, f.precoMin, f.precoMax, f.precoM2Max),
     loc: n(f.bairros, f.regionais, f.perto, f.bbox),
-    fis: n(f.tipos, f.areaMin, f.areaMax, f.quartosMin, f.quartosMax, f.suitesMin, f.banheirosMin, f.vagasMin),
+    fis: n(f.tipos, f.areaMin, f.areaMax, f.quartosMin, f.quartosMax, f.suitesMin, f.banheirosMin, f.semVaga || f.vagasMin),
     car: f.caracteristicas.length,
     add: n(f.recentesDias, f.atualizadosDias, f.reducao, f.anunciante, f.localizacao, f.riscoMax, f.notaMin, f.deslocamentoMax, f.semInundacao, f.oportunidades, f.carregador, f.favoritos, f.incluirIndisponiveis, f.fontes),
   };
@@ -40,7 +40,7 @@ export function FilterPanel({ facets, inSheet }: { facets: Facets; inSheet?: boo
             </>
           )}
         </p>
-        {total > 0 && (
+        {filterToParams({ ...f, ordem: "relevancia" }).size > 0 && (
           <Button variant="ghost" size="sm" onClick={clear} className="h-7 px-2 text-xs text-muted-foreground">
             Limpar tudo
           </Button>
@@ -48,7 +48,7 @@ export function FilterPanel({ facets, inSheet }: { facets: Facets; inSheet?: boo
       </div>
 
       <Section title="Financeiro" icon={<CircleDollarSign className="size-4" />} active={c.fin}>
-        {f.modo === "compra" ? <BuyFinance /> : <RentFinance />}
+        <Finance />
       </Section>
 
       <Section title="Localização" icon={<MapPinned className="size-4" />} active={c.loc}>
@@ -87,7 +87,7 @@ export function FilterPanel({ facets, inSheet }: { facets: Facets; inSheet?: boo
         <Field label="Quartos">
           <div className="space-y-2">
             <MinCount value={f.quartosMin} onChange={(v) => update({ quartosMin: v })} />
-            <ChoiceChips value={f.quartosMax} options={[[1, "até 1"], [2, "até 2"], [3, "até 3"]]} onChange={(v) => update({ quartosMax: v })} />
+            <ChoiceChips value={f.quartosMax} options={[[2, "até 2"], [3, "até 3"], [4, "até 4"]]} onChange={(v) => update({ quartosMax: v })} />
           </div>
         </Field>
         <Field label="Suítes">
@@ -97,7 +97,7 @@ export function FilterPanel({ facets, inSheet }: { facets: Facets; inSheet?: boo
           <MinCount value={f.banheirosMin} onChange={(v) => update({ banheirosMin: v })} />
         </Field>
         <Field label="Vagas de garagem">
-          <MinCount value={f.vagasMin} onChange={(v) => update({ vagasMin: v })} />
+          <MinCount value={f.semVaga ? undefined : f.vagasMin} onChange={(v) => update({ vagasMin: v, semVaga: false })} />
         </Field>
       </Section>
 
@@ -156,33 +156,8 @@ export function FilterPanel({ facets, inSheet }: { facets: Facets; inSheet?: boo
   );
 }
 
-/** Rent mode: rent, condo, IPTU, known monthly total, total per m². */
-function RentFinance() {
-  const { filter: f, update } = useFilterNav();
-  return (
-    <>
-      <Field label="Aluguel (R$/mês)">
-        <RangeInput idPrefix="aluguel" prefix="R$" min={f.aluguelMin} max={f.aluguelMax} onChange={(a, b) => update({ aluguelMin: a, aluguelMax: b })} />
-      </Field>
-      <Field label="Condomínio (R$/mês)">
-        <RangeInput idPrefix="condo" prefix="R$" min={f.condoMin} max={f.condoMax} onChange={(a, b) => update({ condoMin: a, condoMax: b })} />
-      </Field>
-      <Field label="IPTU (R$/mês)" hint="IPTU anual é dividido por 12.">
-        <RangeInput idPrefix="iptu" prefix="R$" min={f.iptuMin} max={f.iptuMax} onChange={(a, b) => update({ iptuMin: a, iptuMax: b })} />
-      </Field>
-      <Field label="Custo mensal total (R$)" hint="Aluguel + condomínio + IPTU/mês + taxas conhecidas.">
-        <RangeInput idPrefix="total" prefix="R$" min={f.totalMin} max={f.totalMax} onChange={(a, b) => update({ totalMin: a, totalMax: b })} />
-      </Field>
-      <Field label="Custo total por m² (máximo)">
-        <RangeInput idPrefix="m2" prefix="R$" single="max" max={f.m2Max} onChange={(_a, b) => update({ m2Max: b })} />
-      </Field>
-      <SwitchRow id="custo-completo" label="Só custo completo" hint="Esconde anúncios sem condomínio ou IPTU informado." checked={f.custoCompleto} onChange={(v) => update({ custoCompleto: v })} />
-    </>
-  );
-}
-
-/** Buy mode: asking price, price per m², estimated gross yield, condo and IPTU. */
-function BuyFinance() {
+/** Asking price, price per m², condo and IPTU. */
+function Finance() {
   const { filter: f, update } = useFilterNav();
   return (
     <>
@@ -191,9 +166,6 @@ function BuyFinance() {
       </Field>
       <Field label="Preço por m² (máximo)">
         <RangeInput idPrefix="precom2" prefix="R$" single="max" max={f.precoM2Max} onChange={(_a, b) => update({ precoM2Max: b })} />
-      </Field>
-      <Field label="Rendimento bruto mínimo (% ao ano)" hint="Aluguel estimado × 12 ÷ preço. O aluguel vem da mediana por m² de imóveis comparáveis para alugar.">
-        <RangeInput idPrefix="rend" suffix="% a.a." single="min" min={f.rendimentoMin} step={0.1} onChange={(a) => update({ rendimentoMin: a })} />
       </Field>
       <Field label="Condomínio (R$/mês)">
         <RangeInput idPrefix="condo" prefix="R$" min={f.condoMin} max={f.condoMax} onChange={(a, b) => update({ condoMin: a, condoMax: b })} />

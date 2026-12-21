@@ -39,7 +39,7 @@ function toFeatures(points: MapPoint[]): GeoJSON.FeatureCollection {
       type: "Feature",
       id: p.id,
       geometry: { type: "Point", coordinates: [p.lng, p.lat] },
-      properties: { id: p.id, price: priceLabel(p.totalCents, p.rentCents), pin: pinId(p.risk, p.precision !== "exata", p.demo), risk: p.risk, demo: p.demo, approx: p.precision !== "exata", total: p.totalCents, rent: p.rentCents },
+      properties: { id: p.id, price: priceLabel(p.priceCents), pin: pinId(p.risk, p.precision !== "exata", p.demo), risk: p.risk, demo: p.demo, approx: p.precision !== "exata" },
     })),
   };
 }

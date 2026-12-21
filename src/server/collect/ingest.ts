@@ -5,10 +5,10 @@ import { getDb } from "@/db";
 import { listings, listingsRaw, priceHistory, sources } from "@/db/schema";
 import { iptuPerMonth } from "@/domain/cost";
 import { priceChanged, reconcileMissing, type ListingStatus } from "@/domain/lifecycle";
-import type { NormalizedListing } from "@/domain/listing";
+import { PROPERTY_TYPES, type NormalizedListing } from "@/domain/listing";
 
 export type IngestStats = { fetched: number; created: number; updated: number; unchanged: number; priceChanges: number; missing: number; back: number; partial: boolean; touched: number[] };
-export type ListingEvent = { listingId: number; kind: "novo" | "baixa_preco" | "indisponivel" | "voltou"; dropBp?: number; mode?: "aluguel" | "compra" };
+export type ListingEvent = { listingId: number; kind: "novo" | "baixa_preco" | "indisponivel" | "voltou"; dropBp?: number };
 
 const hashOf = (l: NormalizedListing) => createHash("sha256").update(JSON.stringify(l)).digest("hex").slice(0, 32);
 const total = (l: Pick<NormalizedListing, "rentCents" | "condoCents" | "iptuCents" | "iptuPeriod" | "otherFeesCents">) =>
@@ -36,7 +36,7 @@ export async function ingest(sourceId: number, items: NormalizedListing[], raws:
   await getDb().transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(7400000, ${sourceId})`);
     const existing = await tx
-      .select({ id: listings.id, externalId: listings.externalId, status: listings.status, missingCount: listings.missingCount, lastSeenAt: listings.lastSeenAt, rentCents: listings.rentCents, condoCents: listings.condoCents, iptuCents: listings.iptuCents, salePriceCents: listings.salePriceCents, rawId: listings.rawId })
+      .select({ id: listings.id, externalId: listings.externalId, status: listings.status, missingCount: listings.missingCount, lastSeenAt: listings.lastSeenAt, rentCents: listings.rentCents, condoCents: listings.condoCents, iptuCents: listings.iptuCents, salePriceCents: listings.salePriceCents, type: listings.type, rawId: listings.rawId })
       .from(listings)
       .where(eq(listings.sourceId, sourceId));
     const byExt = new Map(existing.map((e) => [e.externalId, e]));
@@ -79,8 +79,7 @@ export async function ingest(sourceId: number, items: NormalizedListing[], raws:
       if (changed) {
         await tx.insert(priceHistory).values({ listingId: prev.id, rentCents: l.rentCents, condoCents: l.condoCents, iptuCents: l.iptuCents, totalCents: total(l), salePriceCents: l.salePriceCents, observedAt: now });
         stats.priceChanges++;
-        if (prev.rentCents != null && l.rentCents != null && l.rentCents < prev.rentCents) events.push({ listingId: prev.id, kind: "baixa_preco", mode: "aluguel", dropBp: Math.round(((prev.rentCents - l.rentCents) / prev.rentCents) * 10_000) });
-        if (prev.salePriceCents != null && l.salePriceCents != null && l.salePriceCents < prev.salePriceCents) events.push({ listingId: prev.id, kind: "baixa_preco", mode: "compra", dropBp: Math.round(((prev.salePriceCents - l.salePriceCents) / prev.salePriceCents) * 10_000) });
+        if (prev.salePriceCents != null && l.salePriceCents != null && l.salePriceCents < prev.salePriceCents) events.push({ listingId: prev.id, kind: "baixa_preco", dropBp: Math.round(((prev.salePriceCents - l.salePriceCents) / prev.salePriceCents) * 10_000) });
       }
       if (prev.status !== "ativo") {
         events.push({ listingId: prev.id, kind: "voltou" });
@@ -91,8 +90,10 @@ export async function ingest(sourceId: number, items: NormalizedListing[], raws:
     }
 
     const seen = new Set(items.map((l) => l.externalId));
+    // Rentals and other types kept for a favourite no longer come in the feed: absence says nothing about them.
+    const collected = existing.filter((e) => e.salePriceCents != null && (e.type == null || (PROPERTY_TYPES as readonly string[]).includes(e.type)));
     const { transitions, partial } = reconcileMissing(
-      existing.map((e) => ({ externalId: e.externalId, status: e.status as ListingStatus, missingCount: e.missingCount, lastSeenAt: e.lastSeenAt })),
+      collected.map((e) => ({ externalId: e.externalId, status: e.status as ListingStatus, missingCount: e.missingCount, lastSeenAt: e.lastSeenAt })),
       seen,
       now,
       opts.fullSnapshot,

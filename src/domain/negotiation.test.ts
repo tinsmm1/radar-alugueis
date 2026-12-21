@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { negotiation } from "./negotiation";
 
 describe("negotiation plan", () => {
-  const base = { mode: "compra" as const, askingCents: 50_000_000, priceVsMedianPct: 0, daysOnMarket: 20, totalDropBp: null, sources: 1 };
+  const base = { askingCents: 50_000_000, priceVsMedianPct: 0, daysOnMarket: 20, totalDropBp: null, sources: 1 };
   it("aligned price: usual margin, opening below target below asking", () => {
     const n = negotiation(base)!;
     expect(n.discountPct).toBe(4);

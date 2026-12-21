@@ -51,8 +51,8 @@ export function SourcesTable({ rows }: { rows: SourceView[] }) {
                 <p className="text-muted-foreground">último OK: {formatDateTime(s.lastOkAt)}</p>
                 {r && <StatusPill status={r.status} />}
               </td>
-              <td className="whitespace-nowrap">{r ? `${r.fetched} · ${r.created} · ${r.updated}` : "—"}</td>
-              <td className="whitespace-nowrap">{r ? `${r.priceChanges} · ${r.duplicates} · ${r.missing}` : "—"}</td>
+              <td className="whitespace-nowrap">{r ? `${r.fetched} · ${r.created} · ${r.updated}` : "n/d"}</td>
+              <td className="whitespace-nowrap">{r ? `${r.priceChanges} · ${r.duplicates} · ${r.missing}` : "n/d"}</td>
               <td className="whitespace-nowrap">{formatDuration(r?.durationMs)}</td>
               <td>
                 {s.adapter === "vrsync" || s.adapter === "apify" ? (
@@ -67,7 +67,7 @@ export function SourcesTable({ rows }: { rows: SourceView[] }) {
                     </ActionButton>
                   </div>
                 ) : (
-                  <p className="text-right text-xs text-muted-foreground">—</p>
+                  <p className="text-right text-xs text-muted-foreground">n/d</p>
                 )}
               </td>
             </tr>

@@ -36,7 +36,7 @@ export default async function ChannelsPage() {
               <b>RESEND_API_KEY</b> (Resend, grátis até 3.000 e-mails/mês) <i>ou</i> <b>SMTP_URL</b> (ex.: Gmail com senha de app: <code className="text-xs break-all">smtps://usuario%40gmail.com:senha@smtp.gmail.com:465</code>).
             </Req>
             <Req ok={false}>
-              <b>EMAIL_FROM</b> (opcional): remetente, ex.: <code className="text-xs break-all">Radar Aluguéis BH &lt;alertas@seudominio.com&gt;</code>. Sem domínio próprio, o Resend só entrega para o e-mail da sua conta.
+              <b>EMAIL_FROM</b> (opcional): remetente, ex.: <code className="text-xs break-all">Radar Apê BH &lt;alertas@seudominio.com&gt;</code>. Sem domínio próprio, o Resend só entrega para o e-mail da sua conta.
             </Req>
             <Req ok={Boolean(o.env.notifyEmail)}>Destino: o campo acima (ou a variável NOTIFY_EMAIL).</Req>
           </ul>

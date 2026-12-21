@@ -1,4 +1,4 @@
-import { detectFeatures, EMPTY_LISTING, inScope, normalizeType, normalizedListingSchema, withImpliedFeatures, type Mode, type NormalizedListing } from "./listing";
+import { classifyType, detectFeatures, EMPTY_LISTING, inScope, normalizedListingSchema, RENT_ONLY, saleOnly, withImpliedFeatures, type Mode, type NormalizedListing } from "./listing";
 import { parseArea, parseCount, parseMoney } from "./money";
 import { normalizeText, titleCase } from "./text";
 
@@ -87,7 +87,7 @@ function modeOf(v: unknown): Mode | null {
 const COMMERCIAL_UNIT = /COMMERCIAL|OFFICE|BUSINESS|SHED|DEPOSIT|WAREHOUSE|LAND|ALLOTMENT|FARM|RANCH|BUILDING|STORE|HOTEL|PARKING/;
 const COMMERCIAL_TEXT = /\b(sala comercial|salas comerciais|conjunto comercial|ponto comercial|loja|galpao|deposito|armazem|terreno|lote|predio comercial|escritorio|consultorio|andar corrido)\b/;
 
-/** Commercial property, land and farms are out of scope (only apartments and houses). */
+/** Commercial property, land and farms are out of scope. */
 export function isCommercial(usage: string | null, typeHint: string | null, title: string | null): boolean {
   if (usage && /COMMERCIAL/i.test(usage)) return true;
   if (typeHint && COMMERCIAL_UNIT.test(typeHint.toUpperCase())) return true;
@@ -144,6 +144,9 @@ export function mapApifyItem(item: Obj, fallbackMode: Mode | null): NormalizedLi
   const typeHint = str(p(item, "unitTypes", "propertyType", "type", "tipo", "unitType", "category"));
   const usage = str(p(item, "usageType", "usage", "finalidadeUso"));
   if (isCommercial(usage, typeHint, title)) return { skip: "não residencial" };
+  if (!salePriceCents) return { skip: RENT_ONLY };
+  const verdict = classifyType({ title, unit: typeHint });
+  if (!verdict.ok) return { skip: verdict.reason };
   const amenities = p(item, "amenities", "features", "caracteristicas");
   const amenityText = Array.isArray(amenities) ? amenities.map(String).join(" ").replace(/_/g, " ") : str(amenities, 2000);
   const allAmenities = [isObj(item.listing) ? item.listing.amenities : undefined, item.amenities, item.features].flatMap((a) => (Array.isArray(a) ? a.map(String) : [])).join(" ").replace(/_/g, " ");
@@ -160,7 +163,8 @@ export function mapApifyItem(item: Obj, fallbackMode: Mode | null): NormalizedLi
     url: linkOf(item),
     title,
     description,
-    type: normalizeType(title, typeHint?.replace(/_/g, " "), typeHint === "APARTMENT" ? "apartamento" : typeHint === "HOME" ? "casa" : typeHint === "PENTHOUSE" ? "cobertura" : null) ?? "apartamento",
+    // The robot only searches apartments: a listing that names no type is one.
+    type: verdict.type ?? "apartamento",
     purposes,
     rentCents,
     salePriceCents,
@@ -185,7 +189,7 @@ export function mapApifyItem(item: Obj, fallbackMode: Mode | null): NormalizedLi
     lng: lng != null && lng >= -180 && lng <= 180 && lng !== 0 ? lng : null,
   };
   if (!inScope(candidate)) return { skip: "fora de Belo Horizonte" };
-  const valid = normalizedListingSchema.safeParse(withImpliedFeatures(candidate));
+  const valid = normalizedListingSchema.safeParse(withImpliedFeatures(saleOnly(candidate) ?? candidate));
   if (!valid.success) return { skip: "dados inválidos" };
   return valid.data;
 }

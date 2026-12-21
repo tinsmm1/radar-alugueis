@@ -9,7 +9,7 @@ export const PIN_RISK: Record<string, { color: string; label: string }> = {
   none: { color: "#94a3b8", label: "Sem análise" },
 };
 
-export const PRIMARY = "#2563eb";
+export const PRIMARY = "#007a5a";
 export const DEMO_FILL = "#f3e8ff";
 
 const RATIO = 2;
@@ -51,16 +51,15 @@ export function addPinImages(map: MapLibreMap) {
       }
     }
   }
-  if (!map.hasImage("pin-hover")) map.addImage("pin-hover", draw(PRIMARY, "#eff6ff", false, 3), META);
-  if (!map.hasImage("pin-selected")) map.addImage("pin-selected", draw("#1e3a8a", PRIMARY, false, 2), META);
+  if (!map.hasImage("pin-hover")) map.addImage("pin-hover", draw(PRIMARY, "#ecfdf5", false, 3), META);
+  if (!map.hasImage("pin-selected")) map.addImage("pin-selected", draw("#064e3b", PRIMARY, false, 2), META);
 }
 
 const compact = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", notation: "compact", maximumFractionDigits: 1 });
 
-/** "R$ 3,2 mil" from cents (total when known, else rent). */
-export function priceLabel(totalCents: number | null, rentCents: number | null): string {
-  const v = totalCents ?? rentCents;
-  return v == null ? "—" : compact.format(v / 100).replace(/ /g, " ");
+/** "R$ 650 mil" from cents. */
+export function priceLabel(cents: number | null): string {
+  return cents == null ? "?" : compact.format(cents / 100).replace(/ /g, " ");
 }
 
 /** A 64-point polygon approximating a circle of `km` around a point (distance filter). */

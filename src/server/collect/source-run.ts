@@ -2,7 +2,7 @@ import "server-only";
 import { eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { sourceRuns, sources } from "@/db/schema";
-import type { NormalizedListing } from "@/domain/listing";
+import { saleOnly, type NormalizedListing } from "@/domain/listing";
 import { logger } from "@/lib/logger";
 import { checkPriceTargets, notificationsFor, sourceFailed } from "../notify/events";
 import { ADAPTERS, SkipSource, type SourceRow } from "../sources/registry";
@@ -11,9 +11,10 @@ import { regroup } from "./properties";
 
 const MAX_ATTEMPTS = 3;
 
-/** Ingests listings for a source, regroups duplicates and records events (uploads, demo, feeds). */
+/** Ingests the sale offers of a source (rent never enters the database), regroups duplicates and records events (uploads, demo, feeds). */
 export async function storeListings(source: SourceRow, listings: NormalizedListing[], raws: Record<string, unknown>, opts: { fullSnapshot: boolean; now?: Date }): Promise<IngestStats & { duplicates: number }> {
-  const { stats, events } = await ingest(source.id, listings, raws, { fullSnapshot: opts.fullSnapshot, isDemo: source.isDemo, now: opts.now });
+  const sales = listings.map(saleOnly).filter((l): l is NormalizedListing => l != null);
+  const { stats, events } = await ingest(source.id, sales, raws, { fullSnapshot: opts.fullSnapshot, isDemo: source.isDemo, now: opts.now });
   const regrouped = await regroup(stats.touched);
   if (!source.isDemo) {
     await notificationsFor(events, regrouped.opened);

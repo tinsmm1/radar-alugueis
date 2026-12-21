@@ -4,11 +4,11 @@ import { CONFIDENCE_LABEL, drivers, EVALUATION_NOTE, type Evaluation } from "@/d
 import { cn } from "@/lib/utils";
 
 /** Critical evaluation of the offer: grade, score parts, strengths and points of attention. */
-export function EvaluationPanel({ evaluation, mode }: { evaluation: Evaluation | null; mode: "aluguel" | "compra" }) {
+export function EvaluationPanel({ evaluation }: { evaluation: Evaluation | null }) {
   if (!evaluation) {
     return (
       <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
-        A avaliação deste imóvel {mode === "compra" ? "para compra" : "para aluguel"} é calculada a cada coleta, comparando-o com imóveis parecidos. Ela aparece aqui depois da próxima execução.
+        A avaliação deste imóvel é calculada a cada coleta, comparando-o com imóveis parecidos. Ela aparece aqui depois da próxima execução.
       </p>
     );
   }

@@ -9,12 +9,12 @@ const sans = Geist({ variable: "--font-sans", subsets: ["latin"] });
 const mono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "Radar Aluguéis BH", template: "%s · Radar Aluguéis BH" },
-  description: "Inteligência imobiliária para aluguel em Belo Horizonte: anúncios consolidados, custo real, mapa e análise de risco da localização.",
+  title: { default: "Radar Apê BH", template: "%s · Radar Apê BH" },
+  description: "Assistente pessoal de compra de apartamento em Belo Horizonte: anúncios reunidos, nota, mapa e análise da localização.",
   robots: { index: false, follow: false },
 };
 
-export const viewport: Viewport = { themeColor: "#2563eb", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#007a5a", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

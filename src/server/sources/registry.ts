@@ -1,8 +1,9 @@
 import "server-only";
+import { eq } from "drizzle-orm";
 import { parseApifyItems } from "@/domain/apify";
-import { ApifySkip, fetchApifyItems, startDailyApifyRun } from "./apify-client";
+import { ApifySkip, apifyTaskDeal, fetchApifyItems, RENT_TASK, startDailyApifyRun } from "./apify-client";
 import { keepListing } from "@/domain/collect-filters";
-import { bairroRegionals, getCollectFilters } from "../collect-filters";
+import { getCollectFilters } from "../collect-filters";
 import { parseVrsync } from "@/domain/vrsync";
 import type { NormalizedListing } from "@/domain/listing";
 import { getDb } from "@/db";
@@ -53,6 +54,11 @@ export const ADAPTERS: Record<string, Adapter> = {
     label: "Portal via Apify (coleta automática)",
     async collect(source) {
       if (!source.url) throw new SkipSource("Fonte do Apify sem tarefa configurada.");
+      // Rent tasks from the rent-and-buy version stop by themselves and leave the credit to sales.
+      if ((await apifyTaskDeal(source.url, source.name)) === "RENTAL") {
+        await getDb().update(sources).set({ status: "pausada" }).where(eq(sources.id, source.id));
+        throw new SkipSource(RENT_TASK);
+      }
       let items: unknown[];
       try {
         items = await fetchApifyItems(source.url);
@@ -61,14 +67,14 @@ export const ADAPTERS: Record<string, Adapter> = {
         throw err;
       }
       const parsed = parseApifyItems(items);
-      // Same filters again on import (the regional only exists here: the robot cannot filter by it).
-      const [filters, regionalOf] = await Promise.all([getCollectFilters(), bairroRegionals()]);
-      const kept = parsed.listings.filter((l) => keepListing(l, filters, regionalOf));
+      // Same filters again on import (the robot may not know area or bairro).
+      const filters = await getCollectFilters();
+      const kept = parsed.listings.filter((l) => keepListing(l, filters));
       const dropped = parsed.listings.length - kept.length;
       if (dropped) parsed.skipped["fora dos filtros"] = (parsed.skipped["fora dos filtros"] ?? 0) + dropped;
       parsed.listings = kept;
       // Then today's run (caps worked out from the remaining free credit); read at the next collection.
-      const note = await startDailyApifyRun(source.url);
+      const note = await startDailyApifyRun(source.url, source.name);
       // Capped runs bring only the newest N results: a listing missing from one run is not unavailable.
       return { ...parsed, fullSnapshot: false, note };
     },

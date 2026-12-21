@@ -1,5 +1,5 @@
 import { Bath, BedDouble, Car, DoorOpen, Home, Ruler } from "lucide-react";
-import { FEATURE_LABEL, FEATURES, TYPE_LABEL, type Feature, type PropertyType } from "@/domain/listing";
+import { FEATURE_LABEL, FEATURES, typeLabel, type Feature } from "@/domain/listing";
 import { m2 } from "@/domain/money";
 import type { PropertyRow } from "@/server/queries/property";
 import { cn } from "@/lib/utils";
@@ -7,12 +7,12 @@ import { cn } from "@/lib/utils";
 /** Physical data sheet and the 18 special features (present ones highlighted). */
 export function FactsGrid({ p }: { p: PropertyRow }) {
   const facts = [
-    { icon: Home, label: "Tipo", value: p.type ? TYPE_LABEL[p.type as PropertyType] : "Não informado" },
+    { icon: Home, label: "Tipo", value: typeLabel(p.type, "Não informado") },
     { icon: Ruler, label: "Área privativa", value: m2(p.areaM2) },
-    { icon: BedDouble, label: "Quartos", value: p.bedrooms ?? "—" },
-    { icon: DoorOpen, label: "Suítes", value: p.suites ?? "—" },
-    { icon: Bath, label: "Banheiros", value: p.bathrooms ?? "—" },
-    { icon: Car, label: "Vagas", value: p.parking ?? "—" },
+    { icon: BedDouble, label: "Quartos", value: p.bedrooms ?? "Não informado" },
+    { icon: DoorOpen, label: "Suítes", value: p.suites ?? "Não informado" },
+    { icon: Bath, label: "Banheiros", value: p.bathrooms ?? "Não informado" },
+    { icon: Car, label: "Vagas", value: p.parking ?? "Não informado" },
   ];
   const present = new Set(p.features);
   return (

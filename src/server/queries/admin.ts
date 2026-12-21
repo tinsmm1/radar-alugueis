@@ -28,12 +28,12 @@ export function nextScheduledRuns(now = new Date(), count = 2): Date[] {
 }
 
 export function formatDateTime(d: Date | string | null | undefined): string {
-  if (!d) return "—";
+  if (!d) return "n/d";
   return new Intl.DateTimeFormat("pt-BR", { timeZone: SP_TZ, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(d));
 }
 
 export function formatDuration(ms: number | null | undefined): string {
-  if (ms == null) return "—";
+  if (ms == null) return "n/d";
   if (ms < 1000) return `${ms} ms`;
   const s = Math.round(ms / 1000);
   return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;

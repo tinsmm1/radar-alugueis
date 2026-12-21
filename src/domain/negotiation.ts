@@ -4,11 +4,10 @@ import { pctBp } from "./money";
  * Negotiation reading of one offer: how much room there probably is and an offer plan
  * (opening, target, ceiling). Built only from facts the Radar measures — price against the
  * comparables' median, time on the market, earlier price cuts, how many sources carry it.
- * The base margins (buy 4%, rent 2%) are assumptions shown to the user, not market data.
+ * The base margin (4%) is an assumption shown to the user, not market data.
  */
 export type NegotiationInput = {
-  mode: "aluguel" | "compra";
-  /** Asking price (buy) or monthly rent (rent), cents. */
+  /** Asking price, cents. */
   askingCents: number | null;
   /** Price per m² against the comparables' median: positive = below the median (%). */
   priceVsMedianPct: number | null;
@@ -35,18 +34,16 @@ export const NEGOTIATION_NOTE =
   "Plano de proposta a partir dos dados coletados (preço frente a parecidos, tempo anunciado, reduções). As margens de base são suposições, não pesquisa de mercado; confirme com o corretor e com a documentação.";
 
 const round100 = (c: number) => Math.round(c / 10_000) * 10_000; // R$ 100
-const round10 = (c: number) => Math.round(c / 1000) * 1000; // R$ 10
 
 export function negotiation(i: NegotiationInput): Negotiation | null {
   if (i.askingCents == null || i.askingCents <= 0) return null;
-  const buy = i.mode === "compra";
   const reasons: string[] = [];
-  let d = buy ? 4 : 2;
+  let d = 4;
   let lever = 0;
   const pvm = i.priceVsMedianPct;
   if (pvm != null && pvm < -3) {
     const above = -pvm;
-    d += Math.min(above * 0.6, buy ? 8 : 6);
+    d += Math.min(above * 0.6, 8);
     lever += above >= 10 ? 2 : 1;
     reasons.push(`Pedido ${Math.round(above)}% acima da mediana de imóveis parecidos: há espaço para argumentar com comparáveis.`);
   } else if (pvm != null && pvm >= 10) {
@@ -57,7 +54,7 @@ export function negotiation(i: NegotiationInput): Negotiation | null {
   else reasons.push("Sem comparáveis suficientes: use a margem usual e peça referências ao anunciante.");
 
   if (i.daysOnMarket >= 120) {
-    d += buy ? 4 : 3;
+    d += 4;
     lever += 2;
     reasons.push(`No Radar há ${i.daysOnMarket} dias sem fechar: o anunciante tende a aceitar propostas.`);
   } else if (i.daysOnMarket >= 60) {
@@ -73,12 +70,11 @@ export function negotiation(i: NegotiationInput): Negotiation | null {
   }
   if (i.sources >= 3) reasons.push(`Anunciado em ${i.sources} fontes: compare as condições de cada uma.`);
 
-  d = Math.min(buy ? 15 : 10, Math.max(1, Math.round(d * 10) / 10));
-  const r = buy ? round100 : round10;
-  const target = r(i.askingCents * (1 - d / 100));
-  const opening = r(i.askingCents * (1 - Math.min(buy ? 20 : 12, d * 1.6) / 100));
+  d = Math.min(15, Math.max(1, Math.round(d * 10) / 10));
+  const target = round100(i.askingCents * (1 - d / 100));
+  const opening = round100(i.askingCents * (1 - Math.min(20, d * 1.6) / 100));
   const fair = pvm != null ? i.askingCents * (1 + pvm / 100) : i.askingCents;
-  const ceiling = r(Math.min(i.askingCents, Math.max(target, fair)));
+  const ceiling = round100(Math.min(i.askingCents, Math.max(target, fair)));
   return {
     leverage: lever >= 3 ? "alta" : lever >= 1 ? "media" : "baixa",
     discountPct: d,

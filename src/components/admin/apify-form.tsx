@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { brl } from "@/domain/money";
 import { addApifySource, testApifyTask } from "@/server/actions/apify";
 
-type Preview = { count: number; planNote: string; skipped: Record<string, number>; sample: Array<{ title: string | null; neighborhood: string | null; rentCents: number | null }> };
+type Preview = { count: number; planNote: string; skipped: Record<string, number>; sample: Array<{ title: string | null; neighborhood: string | null; priceCents: number | null }> };
 
 /** Registers an Apify task (a portal scraper configured in the Apify console) as a scheduled source. */
 export function ApifyForm({ hasToken }: { hasToken: boolean }) {
@@ -28,7 +28,7 @@ export function ApifyForm({ hasToken }: { hasToken: boolean }) {
       const res = await testApifyTask(task);
       if (!res.ok) return void toast.error(res.error);
       setPreview(res.data);
-      toast.success(`${res.data.count} anúncios de BH na última execução da tarefa.`);
+      toast.success(`${res.data.count} apartamentos à venda na última execução da tarefa.`);
     });
 
   const save = (e: React.FormEvent) => {
@@ -58,7 +58,7 @@ export function ApifyForm({ hasToken }: { hasToken: boolean }) {
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="apify-task">Tarefa do Apify (ID ou link)</Label>
-        <Input id="apify-task" value={task} onChange={(e) => setTask(e.target.value)} placeholder="usuario~zap-aluguel-bh" required maxLength={300} />
+        <Input id="apify-task" value={task} onChange={(e) => setTask(e.target.value)} placeholder="usuario~zap-venda-bh" required maxLength={300} />
       </div>
       <label className="flex items-start gap-2.5 text-sm md:col-span-2">
         <Checkbox checked={confirm} onCheckedChange={(v) => setConfirm(v === true)} className="mt-0.5" />
@@ -66,7 +66,7 @@ export function ApifyForm({ hasToken }: { hasToken: boolean }) {
       </label>
       {preview && (
         <div className="rounded-lg border bg-accent/40 p-3 text-sm md:col-span-2">
-          <p className="font-medium">{preview.count} anúncios (aluguel e venda) em Belo Horizonte na última execução</p>
+          <p className="font-medium">{preview.count} apartamentos à venda em Belo Horizonte na última execução</p>
           <p>{preview.planNote}</p>
           {Object.keys(preview.skipped).length > 0 && (
             <p className="text-muted-foreground">
@@ -76,7 +76,7 @@ export function ApifyForm({ hasToken }: { hasToken: boolean }) {
           <ul className="mt-2 space-y-0.5 text-muted-foreground">
             {preview.sample.map((s, i) => (
               <li key={i} className="truncate">
-                {s.title ?? "Sem título"} · {s.neighborhood ?? "bairro não informado"} · {brl(s.rentCents)}
+                {s.title ?? "Sem título"} · {s.neighborhood ?? "bairro não informado"} · {brl(s.priceCents)}
               </li>
             ))}
           </ul>

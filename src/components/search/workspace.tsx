@@ -86,7 +86,7 @@ export function Workspace({ items, favorites, total, pages }: Props) {
               onMouseLeave={() => setHovered((h) => (h === p.id ? null : h))}
               onFocus={() => setHovered(p.id)}
             >
-              <PropertyCardView p={p} favorite={fav.has(p.id)} selected={selected === p.id} mode={filter.modo} />
+              <PropertyCardView p={p} favorite={fav.has(p.id)} selected={selected === p.id} />
               {showMap && p.lat != null && (
                 <Button
                   type="button"

@@ -35,7 +35,7 @@ describe("collection pipeline", () => {
     }
   });
 
-  it("feed → raw (scrubbed) + normalized listing + property with known cost", async () => {
+  it("feed → raw (scrubbed) + normalized listing + property for sale", async () => {
     const s = await source("feed-a");
     vi.mocked(http.safeFetch).mockResolvedValueOnce({ url: s.url!, status: 200, contentType: "application/xml", body: Buffer.from(xml) });
     expect(await collectSource(s, null)).toEqual({ status: "ok" });
@@ -46,36 +46,36 @@ describe("collection pipeline", () => {
     expect(JSON.stringify(raws)).not.toMatch(/99999|corretor@/);
     const ap = ls.find((l) => l.externalId === "AP-101")!;
     const [prop] = await db.select().from(properties).where(eq(properties.id, ap.propertyId!));
-    // 3.500 + 780,50 + 2.400/12 = 4.480,50
-    expect(prop).toMatchObject({ rentCents: 350_000, condoCents: 78_050, iptuMonthlyCents: 20_000, totalCents: 448_050, costStatus: "completo", geoPrecision: "exata", neighborhood: "Savassi" });
-    expect(prop.costPerM2Cents).toBe(Math.round(448_050 / 92));
+    // Sale side only; IPTU 2.400/12 per month.
+    expect(prop).toMatchObject({ forSale: true, forRent: false, rentCents: null, salePriceCents: 69_000_000, salePriceM2Cents: 75_000_000 / 100, condoCents: 78_050, iptuMonthlyCents: 20_000, geoPrecision: "exata", neighborhood: "Savassi" });
     const ca = ls.find((l) => l.externalId === "CA-7")!;
-    const [house] = await db.select().from(properties).where(eq(properties.id, ca.propertyId!));
-    expect(house).toMatchObject({ costStatus: "parcial", condoCents: null, geom: null, forRent: true, forSale: true, salePriceCents: 90_000_000, salePriceM2Cents: 500_000 });
+    const [garden] = await db.select().from(properties).where(eq(properties.id, ca.propertyId!));
+    expect(garden).toMatchObject({ type: "area_privativa", condoCents: null, geom: null, forSale: true, salePriceCents: 90_000_000, salePriceM2Cents: 500_000 });
     const v1 = ls.find((l) => l.externalId === "V-1")!;
     expect(v1).toMatchObject({ purposes: ["compra"], rentCents: null, salePriceCents: 50_000_000 });
     const [sale] = await db.select().from(properties).where(eq(properties.id, v1.propertyId!));
-    expect(sale).toMatchObject({ forRent: false, forSale: true, salePriceCents: 50_000_000, rentCents: null, totalCents: null });
+    expect(sale).toMatchObject({ forSale: true, salePriceCents: 50_000_000 });
     const [run] = await db.select().from(sourceRuns).where(eq(sourceRuns.sourceId, s.id));
-    expect(run).toMatchObject({ status: "ok", fetched: 3, created: 3, skipped: 2 });
+    expect(run).toMatchObject({ status: "ok", fetched: 3, created: 3, skipped: 4 });
   });
 
-  it("price drop → history, drop %, notifications for saved search and favourite", async () => {
+  it("price drop: history, drop %, notifications for saved search and favourite", async () => {
     const db = getDb();
     const s = await source("planilha-t", "planilha", null);
-    const base = one({ externalId: "X1", neighborhood: "Lourdes", street: "Rua Curitiba", number: "50", lat: -19.93, lng: -43.945, rentCents: 400_000 });
+    const base = one({ externalId: "X1", neighborhood: "Lourdes", street: "Rua Curitiba", number: "50", lat: -19.93, lng: -43.945, salePriceCents: 60_000_000 });
     await storeListings(s, [base], {}, { fullSnapshot: true, now: new Date(T0) });
     const [l] = await db.select().from(listings).where(eq(listings.externalId, "X1"));
-    await db.insert(savedSearches).values({ name: "Lourdes até 5 mil", query: "bairros=Lourdes&totalMax=5000" });
+    await db.insert(savedSearches).values([{ name: "Lourdes até 600 mil", query: "bairros=Lourdes&precoMax=600000" }, { name: "Outro bairro", query: "bairros=Serra" }]);
     const [list] = await db.select().from(favoriteLists).limit(1);
     await db.insert(favorites).values({ listId: list.id, propertyId: l.propertyId! });
-    await storeListings(s, [{ ...base, rentCents: 360_000 }], {}, { fullSnapshot: true, now: new Date(T0 + day) });
+    await storeListings(s, [{ ...base, salePriceCents: 54_000_000 }], {}, { fullSnapshot: true, now: new Date(T0 + day) });
     const hist = await db.select().from(priceHistory).where(eq(priceHistory.listingId, l.id));
-    expect(hist.map((h) => h.rentCents)).toEqual([400_000, 360_000]);
+    expect(hist.map((h) => h.salePriceCents)).toEqual([60_000_000, 54_000_000]);
     const [p] = await db.select().from(properties).where(eq(properties.id, l.propertyId!));
-    expect(p).toMatchObject({ rentCents: 360_000, initialRentCents: 400_000, dropBp: 1000 });
+    expect(p).toMatchObject({ salePriceCents: 54_000_000, initialSalePriceCents: 60_000_000, saleDropBp: 1000, dropBp: null });
     const notes = await db.select().from(notifications).where(eq(notifications.propertyId, p.id));
     expect(notes.map((n) => n.kind).sort()).toEqual(["baixa_preco", "baixa_preco"]);
+    expect(notes.map((n) => (n.payload as { search?: string }).search).filter(Boolean)).toEqual(["Lourdes até 600 mil"]);
   });
 
   it("missing listings: possibly unavailable, then unavailable; truncated feeds mark nothing", async () => {
@@ -98,31 +98,17 @@ describe("collection pipeline", () => {
     expect((await db.select().from(listings).where(eq(listings.externalId, "L0")))[0]).toMatchObject({ status: "ativo", missingCount: 0 });
   });
 
-  it("sale price drops are recorded and notify buy searches only", async () => {
-    const db = getDb();
-    const s = await source("planilha-venda", "planilha", null);
-    const home = one({ externalId: "S1", purposes: ["compra"], rentCents: null, salePriceCents: 60_000_000, neighborhood: "Serra", street: "Rua do Ouro", number: "9", lat: -19.94, lng: -43.92 });
-    await storeListings(s, [home], {}, { fullSnapshot: true, now: new Date(T0) });
-    await db.insert(savedSearches).values([{ name: "Serra compra", query: "modo=compra&bairros=Serra" }, { name: "Serra aluguel", query: "bairros=Serra" }]);
-    await storeListings(s, [{ ...home, salePriceCents: 55_000_000 }], {}, { fullSnapshot: true, now: new Date(T0 + day) });
-    const [l] = await db.select().from(listings).where(eq(listings.externalId, "S1"));
-    const [p] = await db.select().from(properties).where(eq(properties.id, l.propertyId!));
-    expect(p).toMatchObject({ forSale: true, salePriceCents: 55_000_000, initialSalePriceCents: 60_000_000, saleDropBp: 833, dropBp: null });
-    const notes = await db.select().from(notifications).where(eq(notifications.propertyId, p.id));
-    expect(notes.map((n) => (n.payload as { search?: string }).search)).toEqual(["Serra compra"]);
-  });
-
   it("the same home in two sources is one property with both links and the lowest price", async () => {
     const db = getDb();
     const a = await source("feed-dup-a");
     const b = await source("feed-dup-b");
-    const home = one({ externalId: "D1", neighborhood: "Sion", street: "Rua Grão Mogol", number: "300", lat: -19.951, lng: -43.938, rentCents: 300_000 });
+    const home = one({ externalId: "D1", neighborhood: "Sion", street: "Rua Grão Mogol", number: "300", lat: -19.951, lng: -43.938, salePriceCents: 60_000_000 });
     await storeListings(a, [home], {}, { fullSnapshot: true });
-    await storeListings(b, [{ ...home, externalId: "Z-9", street: "R. Grão Mogol", rentCents: 290_000, title: "Apto 3 quartos com suíte e varanda no Sion" }], {}, { fullSnapshot: true });
+    await storeListings(b, [{ ...home, externalId: "Z-9", street: "R. Grão Mogol", salePriceCents: 58_000_000, title: "Apto 3 quartos com suíte e varanda no Sion" }], {}, { fullSnapshot: true });
     const rows = await db.select({ pid: listings.propertyId }).from(listings).where(sql`${listings.externalId} in ('D1', 'Z-9')`);
     expect(new Set(rows.map((r) => r.pid)).size).toBe(1);
     const [p] = await db.select().from(properties).where(eq(properties.id, rows[0].pid!));
-    expect(p).toMatchObject({ listingCount: 2, rentCents: 290_000 });
+    expect(p).toMatchObject({ listingCount: 2, salePriceCents: 58_000_000 });
     expect(p.sourceKeys.sort()).toEqual(["feed-dup-a", "feed-dup-b"]);
   });
 

@@ -21,7 +21,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           <>
             <h1 className="text-lg font-semibold">{mode.mode === "setup" ? "Crie a sua senha" : "Entrar"}</h1>
             <p className="mt-1 mb-5 text-sm text-muted-foreground">
-              {mode.mode === "setup" ? "Primeiro acesso: a senha protege o seu radar. Guarde-a bem." : "Radar pessoal de aluguéis em Belo Horizonte."}
+              {mode.mode === "setup" ? "Primeiro acesso: a senha protege o seu radar. Guarde-a bem." : "Seu assistente de compra de apartamento em Belo Horizonte."}
             </p>
             <LoginForm setup={mode.mode === "setup"} next={typeof next === "string" ? next : ""} />
           </>

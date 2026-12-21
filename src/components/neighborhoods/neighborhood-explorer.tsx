@@ -4,16 +4,16 @@ import Link from "next/link";
 import { ArrowDown, ArrowUp, FlaskConical, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { searchHref } from "@/domain/filters";
 import type { NeighborhoodStats } from "@/server/queries/neighborhoods";
 import { cn } from "@/lib/utils";
-import { columnsFor } from "./columns";
+import { COLUMNS } from "./columns";
 import { NeighborhoodCompare } from "./neighborhood-compare";
 
 const MAX = 4;
 
 /** Sortable neighbourhood table with search and a side-by-side comparison of up to 4 bairros. */
-export function NeighborhoodExplorer({ rows, mode = "aluguel" }: { rows: NeighborhoodStats[]; mode?: "aluguel" | "compra" }) {
-  const COLUMNS = useMemo(() => columnsFor(mode), [mode]);
+export function NeighborhoodExplorer({ rows }: { rows: NeighborhoodStats[] }) {
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 }>({ key: "count", dir: -1 });
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
@@ -29,7 +29,7 @@ export function NeighborhoodExplorer({ rows, mode = "aluguel" }: { rows: Neighbo
         if (y == null) return -1;
         return (x - y) * sort.dir || a.name.localeCompare(b.name, "pt-BR");
       });
-  }, [rows, sort, q, COLUMNS]);
+  }, [rows, sort, q]);
   const toggle = (key: string) => setPicked((p) => (p.includes(key) ? p.filter((k) => k !== key) : p.length >= MAX ? p : [...p, key]));
   const selected = picked.map((k) => rows.find((r) => r.key === k)).filter((r): r is NeighborhoodStats => Boolean(r));
   return (
@@ -40,7 +40,7 @@ export function NeighborhoodExplorer({ rows, mode = "aluguel" }: { rows: Neighbo
             <h2 className="text-base font-semibold">Comparando {selected.length} bairro{selected.length > 1 ? "s" : ""}</h2>
             <Button variant="ghost" size="sm" onClick={() => setPicked([])}>Limpar</Button>
           </div>
-          <NeighborhoodCompare rows={selected} onRemove={toggle} mode={mode} />
+          <NeighborhoodCompare rows={selected} onRemove={toggle} />
         </div>
       )}
       <div className="flex flex-wrap items-center gap-3">
@@ -74,7 +74,7 @@ export function NeighborhoodExplorer({ rows, mode = "aluguel" }: { rows: Neighbo
                     <label className="flex cursor-pointer items-center gap-2">
                       <input type="checkbox" className="size-4 accent-primary" checked={on} disabled={!on && picked.length >= MAX} onChange={() => toggle(r.key)} aria-label={`Comparar ${r.name}`} />
                       <span className="min-w-0">
-                        <Link href={`/?modo=${mode}&bairros=${encodeURIComponent(r.name)}&ordem=melhor_avaliacao`} className="font-medium hover:text-primary">{r.name}</Link>
+                        <Link href={searchHref({ bairros: [r.name], ordem: "melhor_avaliacao" })} className="font-medium hover:text-primary">{r.name}</Link>
                         <span className="block text-[11px] text-muted-foreground">
                           {r.regional ?? "Regional ?"}
                           {r.demoCount > 0 && (

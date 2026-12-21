@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Bookmark, Search } from "lucide-react";
 import { DeleteSearch, NotifyToggle, SearchTitle } from "@/components/personal/search-controls";
 import { Button } from "@/components/ui/button";
+import { SEARCH_PATH } from "@/domain/filters";
 import { savedSearchViews } from "@/server/queries/personal";
 import { requireAuth } from "@/auth/session";
 
@@ -26,7 +27,7 @@ export default async function SavedSearchesPage() {
           <p className="mt-3 font-medium">Nenhuma busca salva</p>
           <p className="mt-1 max-w-sm text-sm text-muted-foreground">Combine bairros, preço, quartos, características e risco, e salve para ser avisado.</p>
           <Button asChild className="mt-4">
-            <Link href="/"><Search />Começar uma busca</Link>
+            <Link href={SEARCH_PATH}><Search />Começar uma busca</Link>
           </Button>
         </div>
       ) : (
@@ -43,7 +44,7 @@ export default async function SavedSearchesPage() {
                   </p>
                 </div>
                 <Button asChild size="sm">
-                  <Link href={`/?${s.query}${/(^|&)modo=/.test(s.query) ? "" : `${s.query ? "&" : ""}modo=aluguel`}`}>Abrir busca</Link>
+                  <Link href={`${SEARCH_PATH}?${s.query}`}>Abrir busca</Link>
                 </Button>
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 border-t pt-3">

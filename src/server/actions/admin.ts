@@ -5,7 +5,7 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { properties, sourceRuns, sources } from "@/db/schema";
 import { parseListingsCsv } from "@/domain/csv";
-import { normalizedListingSchema, type NormalizedListing } from "@/domain/listing";
+import { normalizedListingSchema, PROPERTY_TYPES, type NormalizedListing } from "@/domain/listing";
 import { parseVrsync } from "@/domain/vrsync";
 import { DemoError, removeDemo, seedDemo } from "../collect/demo";
 import { purgeSource } from "../collect/ingest";
@@ -88,7 +88,7 @@ export async function testFeed(url: string) {
       if (res.status !== 200) throw new ActionError(`O feed respondeu HTTP ${res.status}.`);
       const parsed = parseVrsync(decodeText(res.body, res.contentType));
       if (!parsed.ok) throw new ActionError(parsed.error);
-      return { provider: parsed.provider, count: parsed.listings.length, skipped: parsed.skipped, sample: parsed.listings.slice(0, 3).map((l) => ({ title: l.title, neighborhood: l.neighborhood, rentCents: l.rentCents })) };
+      return { provider: parsed.provider, count: parsed.listings.length, skipped: parsed.skipped, sample: parsed.listings.slice(0, 3).map((l) => ({ title: l.title, neighborhood: l.neighborhood, priceCents: l.salePriceCents })) };
     }),
   );
 }
@@ -120,7 +120,7 @@ export async function deleteFeed(id: number) {
 async function bestEffortGeo(deadline: number) {
   const geo = await geocodePending(deadline, 25).catch(() => ({ located: 0 }));
   const an = await analyzePending(deadline, 40).catch(() => ({ analyzed: 0 }));
-  // Uploads update opportunities, yields and evaluations now, not at the next scheduled run.
+  // Uploads update opportunities and evaluations now, not at the next scheduled run.
   await refreshOpportunities().catch((err: Error) => logger.warn({ msg: err.message }, "opportunity refresh after upload failed"));
   return { located: geo.located, analyzed: an.analyzed };
 }
@@ -149,10 +149,8 @@ export async function uploadCsv(formData: FormData) {
 const manualSchema = z.object({
   url: z.string().trim().max(2000).optional(),
   title: z.string().trim().min(3, "Informe um título.").max(300),
-  type: z.string().optional(),
-  purpose: z.enum(["aluguel", "compra", "ambos"]).default("aluguel"),
-  rent: z.number().positive().max(1_000_000).nullable(),
-  salePrice: z.number().min(10_000, "Preço de venda muito baixo.").max(1_000_000_000).nullable(),
+  type: z.enum(PROPERTY_TYPES, "Escolha o tipo."),
+  salePrice: z.number("Informe o preço de venda.").min(10_000, "Preço de venda muito baixo.").max(1_000_000_000),
   condo: z.number().min(0).max(500_000).nullable(),
   iptu: z.number().min(0).max(1_000_000).nullable(),
   iptuPeriod: z.enum(["mensal", "anual"]).nullable(),
@@ -172,15 +170,10 @@ export async function addManualListing(input: z.input<typeof manualSchema>) {
   return runAction("addManualListing", async () => {
     const started = Date.now();
     const m = parse(manualSchema, input);
-    const wantsRent = m.purpose !== "compra";
-    const wantsSale = m.purpose !== "aluguel";
-    if (wantsRent && !m.rent) throw new ActionError("Informe o aluguel.");
-    if (wantsSale && !m.salePrice) throw new ActionError("Informe o preço de venda.");
     const candidate: NormalizedListing = {
-      purposes: [...(wantsRent ? (["aluguel"] as const) : []), ...(wantsSale ? (["compra"] as const) : [])],
-      salePriceCents: wantsSale && m.salePrice ? Math.round(m.salePrice * 100) : null,
-      externalId: `manual-${Date.now()}`, url: m.url || null, title: m.title, description: null, type: (m.type || null) as NormalizedListing["type"],
-      rentCents: wantsRent && m.rent ? Math.round(m.rent * 100) : null, condoCents: m.condo == null ? null : Math.round(m.condo * 100), iptuCents: m.iptu == null ? null : Math.round(m.iptu * 100),
+      purposes: ["compra"], rentCents: null, salePriceCents: Math.round(m.salePrice * 100),
+      externalId: `manual-${Date.now()}`, url: m.url || null, title: m.title, description: null, type: m.type,
+      condoCents: m.condo == null ? null : Math.round(m.condo * 100), iptuCents: m.iptu == null ? null : Math.round(m.iptu * 100),
       iptuPeriod: m.iptu == null ? null : m.iptuPeriod, otherFeesCents: null, feesNote: null, areaM2: m.area, bedrooms: m.bedrooms, suites: m.suites,
       bathrooms: m.bathrooms, parking: m.parking, features: m.features as NormalizedListing["features"], advertiserType: m.advertiserType, advertiserName: null,
       photos: [], street: m.street || null, number: m.number || null, neighborhood: m.neighborhood, city: "Belo Horizonte", postalCode: null, lat: null, lng: null, addressHidden: false,

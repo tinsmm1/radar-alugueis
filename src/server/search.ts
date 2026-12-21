@@ -3,7 +3,8 @@ import { and, arrayContains, arrayOverlaps, asc, desc, gte, inArray, lte, sql, t
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import { properties } from "@/db/schema";
-import type { Filter } from "@/domain/filters";
+import { PRESET, type Filter } from "@/domain/filters";
+import { PROPERTY_TYPES } from "@/domain/listing";
 import { parseBbox } from "@/domain/geo";
 import { escapeLike, normalizeText } from "@/domain/text";
 
@@ -12,10 +13,18 @@ const reais = (v: number) => v * 100;
 const RISK_ORDER = ["baixo", "moderado", "atencao", "alto"];
 const GRADE_MIN = { A: 80, B: 65, C: 50 } as const;
 
+/** For sale and of an allowed type: the only properties shown, compared or notified (old favourites keep their page). */
+export const onSale = sql`(${p.forSale} and (${p.type} is null or ${p.type} in (${sql.join(PROPERTY_TYPES.map((t) => sql`${t}`), sql`, `)})))`;
+
+/** The owner's preset (price range, 2+ bedrooms, 2+ parking spaces) for lists without a filter: home, opportunities, guide, alerts. */
+const inPresetRange = sql`(${p.salePriceCents} between ${reais(PRESET.precoMin)} and ${reais(PRESET.precoMax)} and ${p.bedrooms} >= ${PRESET.quartosMin})`;
+export const inPreset = sql`(${inPresetRange} and ${p.parking} >= ${PRESET.vagasMin})`;
+/** The same preset for listings that do not state their parking spaces. */
+export const inPresetNoParking = sql`(${inPresetRange} and ${p.parking} is null)`;
+
 /** Every filter field as SQL on `properties` (shared by list, map, saved searches and alerts). */
 export function whereFor(f: Filter, opts: { ignoreBbox?: boolean; ids?: number[] } = {}): SQL {
-  const buy = f.modo === "compra";
-  const c: Array<SQL | undefined> = [sql`${p.listingCount} > 0`, buy ? sql`${p.forSale}` : sql`${p.forRent}`];
+  const c: Array<SQL | undefined> = [sql`${p.listingCount} > 0`, onSale];
   c.push(f.incluirIndisponiveis ? undefined : sql`${p.status} <> 'indisponivel'`);
   if (opts.ids) c.push(opts.ids.length ? inArray(p.id, opts.ids) : sql`false`);
   if (f.q) {
@@ -36,37 +45,31 @@ export function whereFor(f: Filter, opts: { ignoreBbox?: boolean; ids?: number[]
   };
   range(p.condoCents, f.condoMin, f.condoMax);
   range(p.iptuMonthlyCents, f.iptuMin, f.iptuMax);
-  if (buy) {
-    range(p.salePriceCents, f.precoMin, f.precoMax);
-    if (f.precoM2Max != null) c.push(lte(p.salePriceM2Cents, reais(f.precoM2Max)));
-    if (f.rendimentoMin != null) c.push(gte(p.grossYieldBp, Math.round(f.rendimentoMin * 100)));
-  } else {
-    range(p.rentCents, f.aluguelMin, f.aluguelMax);
-    range(p.totalCents, f.totalMin, f.totalMax);
-    if (f.m2Max != null) c.push(lte(p.costPerM2Cents, reais(f.m2Max)));
-  }
+  range(p.salePriceCents, f.precoMin, f.precoMax);
+  if (f.precoM2Max != null) c.push(lte(p.salePriceM2Cents, reais(f.precoM2Max)));
   if (f.areaMin != null) c.push(gte(p.areaM2, f.areaMin));
   if (f.areaMax != null) c.push(lte(p.areaM2, f.areaMax));
   if (f.quartosMin != null) c.push(gte(p.bedrooms, f.quartosMin));
   if (f.quartosMax != null) c.push(lte(p.bedrooms, f.quartosMax));
   if (f.suitesMin != null) c.push(gte(p.suites, f.suitesMin));
   if (f.banheirosMin != null) c.push(gte(p.bathrooms, f.banheirosMin));
-  if (f.vagasMin != null) c.push(gte(p.parking, f.vagasMin));
+  if (f.semVaga) c.push(sql`${p.parking} is null`);
+  else if (f.vagasMin != null) c.push(gte(p.parking, f.vagasMin));
   if (f.tipos.length) c.push(inArray(p.type, f.tipos));
   if (f.caracteristicas.length) c.push(arrayContains(p.features, f.caracteristicas));
   if (f.recentesDias) c.push(sql`${p.firstSeenAt} >= now() - make_interval(days => ${f.recentesDias})`);
   if (f.atualizadosDias) c.push(sql`${p.updatedAt} >= now() - make_interval(days => ${f.atualizadosDias})`);
-  if (f.reducao) c.push(buy ? sql`${p.saleDropBp} > 0 and ${p.saleDroppedAt} >= now() - interval '60 days'` : sql`${p.dropBp} > 0 and ${p.droppedAt} >= now() - interval '60 days'`);
+  if (f.reducao) c.push(sql`${p.saleDropBp} > 0 and ${p.saleDroppedAt} >= now() - interval '60 days'`);
   if (f.anunciante) c.push(arrayContains(p.advertiserTypes, [f.anunciante]));
   if (f.localizacao === "confirmada") c.push(inArray(p.geoPrecision, ["exata"]));
   if (f.localizacao === "aproximada") c.push(sql`(${p.geoPrecision} is null or ${p.geoPrecision} in ('rua', 'bairro', 'aproximada'))`);
-  if (f.custoCompleto) c.push(buy ? sql`${p.condoCents} is not null and ${p.iptuMonthlyCents} is not null` : sql`${p.costStatus} = 'completo'`);
+  if (f.custoCompleto) c.push(sql`${p.condoCents} is not null and ${p.iptuMonthlyCents} is not null`);
   if (f.riscoMax) c.push(inArray(p.riskLevel, RISK_ORDER.slice(0, RISK_ORDER.indexOf(f.riscoMax) + 1)));
   if (f.semInundacao) c.push(sql`${p.analyzedAt} is not null and coalesce(${p.floodLevel}, 0) = 0`);
-  if (f.notaMin) c.push(gte(buy ? p.saleEvalScore : p.rentEvalScore, GRADE_MIN[f.notaMin]));
+  if (f.notaMin) c.push(gte(p.saleEvalScore, GRADE_MIN[f.notaMin]));
   if (f.deslocamentoMax != null) c.push(sql`${p.commuteMinutes} <= ${f.deslocamentoMax}`);
   if (f.carregador) c.push(sql`${p.features} && array['carregador_eletrico','preparo_carregador']::text[]`);
-  if (f.oportunidades) c.push(buy ? sql`${p.saleOpportunityScore} > 0` : sql`${p.opportunityScore} > 0`);
+  if (f.oportunidades) c.push(sql`${p.saleOpportunityScore} > 0`);
   if (f.favoritos) c.push(sql`exists (select 1 from favorites fv where fv.property_id = ${p.id})`);
   if (f.fontes.length) c.push(arrayOverlaps(p.sourceKeys, f.fontes));
   return and(...c.filter((x): x is SQL => Boolean(x)))!;
@@ -74,22 +77,18 @@ export function whereFor(f: Filter, opts: { ignoreBbox?: boolean; ids?: number[]
 
 function orderFor(f: Filter): SQL[] {
   const nulls = (col: SQL | AnyPgColumn, dir: "asc" | "desc" = "asc") => sql`${col} ${sql.raw(dir)} nulls last`;
-  const buy = f.modo === "compra";
-  const opp = buy ? p.saleOpportunityScore : p.opportunityScore;
+  const opp = p.saleOpportunityScore;
+  const grade = nulls(p.saleEvalScore, "desc");
   switch (f.ordem) {
     case "menor_preco": return [nulls(p.salePriceCents), asc(p.id)];
     case "menor_preco_m2": return [nulls(p.salePriceM2Cents), asc(p.id)];
-    case "maior_rendimento": return [nulls(p.grossYieldBp, "desc"), asc(p.id)];
-    case "menor_total": return [nulls(buy ? p.salePriceCents : p.totalCents), asc(p.id)];
-    case "menor_aluguel": return [nulls(p.rentCents), asc(p.id)];
-    case "menor_m2": return [nulls(p.costPerM2Cents), asc(p.id)];
     case "maior_area": return [nulls(p.areaM2, "desc"), asc(p.id)];
     case "recentes": return [desc(p.firstSeenAt), asc(p.id)];
-    case "maior_reducao": return [nulls(buy ? p.saleDropBp : p.dropBp, "desc"), asc(p.id)];
+    case "maior_reducao": return [nulls(p.saleDropBp, "desc"), asc(p.id)];
     case "menor_risco": return [nulls(p.riskScore), asc(p.id)];
-    case "melhor_avaliacao": return [nulls(buy ? p.saleEvalScore : p.rentEvalScore, "desc"), desc(opp), asc(p.id)];
-    case "menor_deslocamento": return [nulls(p.commuteMinutes), nulls(buy ? p.saleEvalScore : p.rentEvalScore, "desc"), asc(p.id)];
-    case "oportunidade": return [desc(opp), nulls(buy ? p.salePriceM2Cents : p.costPerM2Cents), asc(p.id)];
+    case "melhor_avaliacao": return [grade, desc(opp), asc(p.id)];
+    case "menor_deslocamento": return [nulls(p.commuteMinutes), grade, asc(p.id)];
+    case "oportunidade": return [desc(opp), nulls(p.salePriceM2Cents), asc(p.id)];
     // Relevance: listings that state EV charging come first (owner priority), then opportunities.
     default: return [sql`(${p.status} = 'ativo') desc`, sql`(${p.features} && array['carregador_eletrico','preparo_carregador']::text[]) desc`, desc(opp), desc(p.firstSeenAt), asc(p.id)];
   }
@@ -97,14 +96,13 @@ function orderFor(f: Filter): SQL[] {
 
 export const cardColumns = {
   id: p.id, title: p.title, type: p.type, neighborhood: p.neighborhood, regional: p.regional, street: p.street, photo: p.photo,
-  rentCents: p.rentCents, condoCents: p.condoCents, iptuMonthlyCents: p.iptuMonthlyCents, totalCents: p.totalCents, costStatus: p.costStatus,
-  costPerM2Cents: p.costPerM2Cents, areaM2: p.areaM2, bedrooms: p.bedrooms, suites: p.suites, bathrooms: p.bathrooms, parking: p.parking,
+  condoCents: p.condoCents, iptuMonthlyCents: p.iptuMonthlyCents, areaM2: p.areaM2, bedrooms: p.bedrooms, suites: p.suites, bathrooms: p.bathrooms, parking: p.parking,
   features: p.features, sourceKeys: p.sourceKeys, listingCount: p.listingCount, status: p.status, isDemo: p.isDemo, lastSeenAt: p.lastSeenAt,
-  firstSeenAt: p.firstSeenAt, dropBp: p.dropBp, droppedAt: p.droppedAt, lat: p.lat, lng: p.lng, geoPrecision: p.geoPrecision,
-  riskScore: p.riskScore, riskLevel: p.riskLevel, commuteMinutes: p.commuteMinutes, opportunity: p.opportunity, opportunityScore: p.opportunityScore,
-  forRent: p.forRent, forSale: p.forSale, salePriceCents: p.salePriceCents, salePriceM2Cents: p.salePriceM2Cents, saleDropBp: p.saleDropBp, saleDroppedAt: p.saleDroppedAt,
-  estRentCents: p.estRentCents, grossYieldBp: p.grossYieldBp, saleOpportunity: p.saleOpportunity, saleOpportunityScore: p.saleOpportunityScore,
-  rentEvalScore: p.rentEvalScore, saleEvalScore: p.saleEvalScore,
+  firstSeenAt: p.firstSeenAt, lat: p.lat, lng: p.lng, geoPrecision: p.geoPrecision,
+  riskScore: p.riskScore, riskLevel: p.riskLevel, commuteMinutes: p.commuteMinutes,
+  forSale: p.forSale, salePriceCents: p.salePriceCents, salePriceM2Cents: p.salePriceM2Cents, saleDropBp: p.saleDropBp, saleDroppedAt: p.saleDroppedAt,
+  saleOpportunity: p.saleOpportunity, saleOpportunityScore: p.saleOpportunityScore,
+  saleEvalScore: p.saleEvalScore,
   /** Up to 12 photos of the listing with the most photos (card carousel). The outer column is
    *  written qualified on purpose: Drizzle renders select-list columns unqualified, and a bare
    *  "id" inside this subquery would resolve to listings.id (every card got the wrong photos). */
@@ -116,48 +114,46 @@ export type PropertyCard = { [K in CardColumn]: (typeof cardColumns)[K]["_"]["da
 export const PAGE_SIZE = 24;
 
 export type SearchStats = {
-  total: number; avgRentCents: number | null; minRentCents: number | null; minTotalCents: number | null; avgAreaM2: number | null; new24h: number; located: number;
-  /** Buy mode. */
-  avgPriceCents: number | null; minPriceCents: number | null; medianPriceM2Cents: number | null; avgYieldBp: number | null;
+  total: number; avgAreaM2: number | null; new24h: number; located: number;
+  /** Other matches that do not state their parking spaces (0 when the filter does not ask for them). */
+  noParking: number;
+  avgPriceCents: number | null; minPriceCents: number | null; medianPriceM2Cents: number | null;
 };
 
 export async function searchProperties(f: Filter, page = 1): Promise<{ items: PropertyCard[]; stats: SearchStats; pages: number }> {
   const db = getDb();
   const where = whereFor(f);
-  const [items, [stats]] = await Promise.all([
+  const asksParking = f.vagasMin != null && !f.semVaga;
+  const [items, [stats], noParking] = await Promise.all([
     db.select(cardColumns).from(p).where(where).orderBy(...orderFor(f)).limit(PAGE_SIZE).offset((Math.max(1, page) - 1) * PAGE_SIZE),
     db
       .select({
         total: sql<number>`count(*)::int`,
-        avgRentCents: sql<number | null>`round(avg(${p.rentCents}))::int`,
-        minRentCents: sql<number | null>`min(${p.rentCents})`,
-        minTotalCents: sql<number | null>`min(${p.totalCents})`,
         avgAreaM2: sql<number | null>`round(avg(${p.areaM2})::numeric, 1)::float`,
         new24h: sql<number>`count(*) filter (where ${p.firstSeenAt} >= now() - interval '24 hours')::int`,
         located: sql<number>`count(${p.geom})::int`,
         avgPriceCents: sql<number | null>`round(avg(${p.salePriceCents}))::bigint`,
         minPriceCents: sql<number | null>`min(${p.salePriceCents})`,
         medianPriceM2Cents: sql<number | null>`(percentile_cont(0.5) within group (order by ${p.salePriceM2Cents}))::int`,
-        avgYieldBp: sql<number | null>`round(avg(${p.grossYieldBp}))::int`,
       })
       .from(p)
       .where(where),
+    asksParking ? db.$count(p, whereFor({ ...f, semVaga: true })) : 0,
   ]);
-  const st = { ...stats!, avgPriceCents: stats!.avgPriceCents == null ? null : Number(stats!.avgPriceCents), minPriceCents: stats!.minPriceCents == null ? null : Number(stats!.minPriceCents) };
+  const st = { ...stats!, noParking, avgPriceCents: stats!.avgPriceCents == null ? null : Number(stats!.avgPriceCents), minPriceCents: stats!.minPriceCents == null ? null : Number(stats!.minPriceCents) };
   return { items: items as PropertyCard[], stats: st, pages: Math.max(1, Math.ceil(st.total / PAGE_SIZE)) };
 }
 
-/** totalCents is the price shown on the pin: known monthly total when renting, asking price when buying. */
-export type MapPoint = { id: number; lat: number; lng: number; totalCents: number | null; rentCents: number | null; precision: string | null; risk: string | null; demo: boolean; drop: boolean; opp: number };
+export type MapPoint = { id: number; lat: number; lng: number; priceCents: number | null; precision: string | null; risk: string | null; demo: boolean; drop: boolean; opp: number };
 
 /** Every located match (the map clusters them client-side); capped for safety. */
 export async function mapPoints(f: Filter): Promise<MapPoint[]> {
   const rows = await getDb()
-    .select({ id: p.id, lat: p.lat, lng: p.lng, totalCents: f.modo === "compra" ? p.salePriceCents : p.totalCents, rentCents: p.rentCents, precision: p.geoPrecision, risk: p.riskLevel, demo: p.isDemo, dropBp: f.modo === "compra" ? p.saleDropBp : p.dropBp, opp: f.modo === "compra" ? p.saleOpportunityScore : p.opportunityScore })
+    .select({ id: p.id, lat: p.lat, lng: p.lng, priceCents: p.salePriceCents, precision: p.geoPrecision, risk: p.riskLevel, demo: p.isDemo, dropBp: p.saleDropBp, opp: p.saleOpportunityScore })
     .from(p)
     .where(and(whereFor(f, { ignoreBbox: true }), sql`${p.geom} is not null`))
     .limit(5000);
-  return rows.map((r) => ({ id: r.id, lat: r.lat!, lng: r.lng!, totalCents: r.totalCents == null ? null : Number(r.totalCents), rentCents: r.rentCents, precision: r.precision, risk: r.risk, demo: r.demo, drop: (r.dropBp ?? 0) > 0, opp: r.opp }));
+  return rows.map((r) => ({ id: r.id, lat: r.lat!, lng: r.lng!, priceCents: r.priceCents == null ? null : Number(r.priceCents), precision: r.precision, risk: r.risk, demo: r.demo, drop: (r.dropBp ?? 0) > 0, opp: r.opp }));
 }
 
 /** Matching property ids among candidates (saved-search notifications). */
@@ -168,9 +164,9 @@ export async function matchingIds(f: Filter, ids: number[]): Promise<number[]> {
 }
 
 /** Options for the filter panel: neighbourhoods and regionais with counts, sources in use. */
-export async function facets(modo: "aluguel" | "compra" = "aluguel"): Promise<{ bairros: Array<{ name: string; count: number }>; regionais: Array<{ name: string; count: number }>; fontes: string[] }> {
+export async function facets(): Promise<{ bairros: Array<{ name: string; count: number }>; regionais: Array<{ name: string; count: number }>; fontes: string[] }> {
   const db = getDb();
-  const active = sql`${p.listingCount} > 0 and ${p.status} <> 'indisponivel' and ${modo === "compra" ? p.forSale : p.forRent}`;
+  const active = sql`${p.listingCount} > 0 and ${p.status} <> 'indisponivel' and ${onSale}`;
   const [bairros, regionais, fontes] = await Promise.all([
     db.select({ name: sql<string>`min(${p.neighborhood})`, count: sql<number>`count(*)::int` }).from(p).where(and(active, sql`${p.neighborhoodKey} is not null`)).groupBy(p.neighborhoodKey).orderBy(sql`min(${p.neighborhood})`),
     db.select({ name: sql<string>`${p.regional}`, count: sql<number>`count(*)::int` }).from(p).where(and(active, sql`${p.regional} is not null`)).groupBy(p.regional).orderBy(p.regional),

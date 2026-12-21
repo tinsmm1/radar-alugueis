@@ -10,7 +10,7 @@
     <Listing>
       <ListingID>AP-101</ListingID>
       <Title><![CDATA[Apartamento 3 quartos com suíte e varanda gourmet]]></Title>
-      <TransactionType>For Rent</TransactionType>
+      <TransactionType>Sale/Rent</TransactionType>
       <DetailViewUrl>https://example.com/imovel/AP-101</DetailViewUrl>
       <Media>
         <Item medium="image" caption="sala">https://example.com/fotos/ap101-2.jpg</Item>
@@ -21,6 +21,7 @@
         <UsageType>Residential</UsageType>
         <PropertyType>Residential / Apartment</PropertyType>
         <Description><![CDATA[Prédio com elevador, portaria 24 horas e piscina. Aceita pet. Não é mobiliado.]]></Description>
+        <ListPrice currency="BRL">690000</ListPrice>
         <RentalPrice currency="BRL" period="Monthly">3500</RentalPrice>
         <PropertyAdministrationFee currency="BRL">780,50</PropertyAdministrationFee>
         <Iptu currency="BRL" period="Yearly">2400</Iptu>
@@ -53,10 +54,10 @@
     </Listing>
     <Listing>
       <ListingID>CA-7</ListingID>
-      <Title>Casa em condomínio fechado</Title>
+      <Title>Apartamento com área privativa em condomínio fechado</Title>
       <TransactionType>Sale/Rent</TransactionType>
       <Details>
-        <PropertyType>Residential / Condo</PropertyType>
+        <PropertyType>Residential / Apartment</PropertyType>
         <ListPrice currency="BRL">900000</ListPrice>
         <RentalPrice currency="BRL">4.200,00</RentalPrice>
         <YearlyTax currency="BRL">3600</YearlyTax>
@@ -78,12 +79,25 @@
     </Listing>
     <Listing>
       <ListingID>CT-1</ListingID>
-      <TransactionType>For Rent</TransactionType>
-      <Details><RentalPrice>2000</RentalPrice></Details>
+      <TransactionType>For Sale</TransactionType>
+      <Details><ListPrice>300000</ListPrice></Details>
       <Location><City>Contagem</City></Location>
     </Listing>
     <Listing>
+      <TransactionType>For Sale</TransactionType>
+    </Listing>
+    <Listing>
+      <ListingID>H-1</ListingID>
+      <Title>Casa em condomínio</Title>
+      <TransactionType>For Sale</TransactionType>
+      <Details><PropertyType>Residential / Condo</PropertyType><ListPrice>650000</ListPrice></Details>
+      <Location><City>Belo Horizonte</City></Location>
+    </Listing>
+    <Listing>
+      <ListingID>R-1</ListingID>
       <TransactionType>For Rent</TransactionType>
+      <Details><PropertyType>Residential / Apartment</PropertyType><RentalPrice>2000</RentalPrice></Details>
+      <Location><City>Belo Horizonte</City></Location>
     </Listing>
   </Listings>
 </ListingDataFeed>

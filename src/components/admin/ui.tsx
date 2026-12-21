@@ -56,7 +56,7 @@ export function statusTone(status: string | null | undefined): { tone: Tone; lab
     case "bloqueada":
       return { tone: "error", label: "Bloqueada" };
     default:
-      return { tone: "muted", label: status ?? "—" };
+      return { tone: "muted", label: status ?? "n/d" };
   }
 }
 

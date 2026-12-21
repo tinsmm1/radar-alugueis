@@ -26,12 +26,12 @@ const glue = {
 };
 
 describe("parseApifyItems", () => {
-  it("reads the ZAP/Viva Real glue shape (rent and sale)", () => {
+  it("reads the ZAP/Viva Real glue shape and keeps only the sale side", () => {
     const { listings, raws } = parseApifyItems([glue]);
     expect(listings).toHaveLength(1);
     const l = listings[0];
-    expect(l.purposes).toEqual(["aluguel", "compra"]);
-    expect(l.rentCents).toBe(350_000);
+    expect(l.purposes).toEqual(["compra"]);
+    expect(l.rentCents).toBeNull();
     expect(l.salePriceCents).toBe(95_000_000);
     expect(l.condoCents).toBe(80_000);
     expect(l).toMatchObject({ iptuCents: 120_000, iptuPeriod: "anual", areaM2: 90, bedrooms: 3, parking: 2, neighborhood: "Savassi", lat: -19.935, lng: -43.935 });
@@ -41,20 +41,19 @@ describe("parseApifyItems", () => {
     expect(JSON.stringify(raws)).not.toContain("31999990000");
   });
 
-  it("reads flat shapes and guesses the deal from the price", () => {
-    const { listings } = parseApifyItems([
-      { id: 1, url: "https://www.olx.com.br/x", title: "Casa 2 quartos", price: "R$ 1.800", neighborhood: "Padre Eustáquio", city: "Belo Horizonte", area: "70 m²" },
+  it("reads flat shapes; rent-only listings and other types are counted by reason", () => {
+    const { listings, skipped } = parseApifyItems([
+      { id: 1, title: "Apartamento 2 quartos", price: "R$ 1.800", neighborhood: "Prado", city: "Belo Horizonte" },
       { id: 2, title: "Apartamento", price: 450000, transactionType: "venda", bairro: "Buritis" },
+      { id: 3, title: "Casa de vila", price: 450000, businessType: "SALE", bairro: "Prado" },
+      { id: 4, title: "Studio novo", price: 450000, unitTypes: ["APARTMENT"], bairro: "Lourdes" },
     ]);
-    expect(listings.map((l) => [l.purposes, l.rentCents, l.salePriceCents])).toEqual([
-      [["aluguel"], 180_000, null],
-      [["compra"], null, 45_000_000],
-    ]);
-    expect(listings[0].type).toBe("casa");
+    expect(listings.map((l) => [l.externalId, l.type, l.purposes, l.salePriceCents])).toEqual([["2", "apartamento", ["compra"], 45_000_000]]);
+    expect(skipped).toEqual({ "só para aluguel": 1, "tipo não aceito: casa": 1, "tipo não aceito: kitnet, flat ou studio": 1 });
   });
 
   it("skips listings without price or outside BH", () => {
-    const { listings, skipped } = parseApifyItems([{ id: "a", title: "x" }, { id: "b", price: 2000, city: "Contagem" }]);
+    const { listings, skipped } = parseApifyItems([{ id: "a", title: "x" }, { id: "b", price: 300000, city: "Contagem" }]);
     expect(listings).toHaveLength(0);
     expect(skipped).toEqual({ "sem preço": 1, "fora de Belo Horizonte": 1 });
   });

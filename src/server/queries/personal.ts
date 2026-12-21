@@ -2,8 +2,9 @@ import "server-only";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { favorites, notifications, properties, savedSearches } from "@/db/schema";
-import { describeFilter, filterFromParams } from "@/domain/filters";
+import { describeFilter, filterFromParams, filterToParams } from "@/domain/filters";
 import { cardColumns, searchProperties, type PropertyCard } from "../search";
+import { notRent } from "../notify/events";
 import { getSettings } from "../settings";
 
 export type FavoriteItem = { card: PropertyCard; note: string | null; addedAt: Date };
@@ -30,7 +31,7 @@ export async function favoriteChanges(): Promise<PropertyCard[]> {
     .selectDistinct(cardColumns)
     .from(properties)
     .innerJoin(favorites, eq(favorites.propertyId, properties.id))
-    .where(sql`(${properties.dropBp} > 0 and ${properties.droppedAt} >= now() - interval '30 days') or (${properties.saleDropBp} > 0 and ${properties.saleDroppedAt} >= now() - interval '30 days') or ${properties.status} <> 'ativo'`)
+    .where(sql`(${properties.saleDropBp} > 0 and ${properties.saleDroppedAt} >= now() - interval '30 days') or ${properties.status} <> 'ativo'`)
     .limit(24);
   return rows as PropertyCard[];
 }
@@ -43,7 +44,7 @@ export async function savedSearchViews(): Promise<SavedSearchView[]> {
     rows.map(async (s) => {
       const f = filterFromParams(new URLSearchParams(s.query));
       const { stats } = await searchProperties(f, 1);
-      return { id: s.id, name: s.name, query: s.query, description: describeFilter(f), notifyNew: s.notifyNew, notifyDrop: s.notifyDrop, createdAt: s.createdAt, matches: stats.total, new24h: stats.new24h };
+      return { id: s.id, name: s.name, query: filterToParams(f).toString(), description: describeFilter(f), notifyNew: s.notifyNew, notifyDrop: s.notifyDrop, createdAt: s.createdAt, matches: stats.total, new24h: stats.new24h };
     }),
   );
 }
@@ -57,25 +58,24 @@ export type NotificationView = {
   propertyId: number | null;
   title: string | null;
   neighborhood: string | null;
-  totalCents: number | null;
-  rentCents: number | null;
   salePriceCents: number | null;
   isDemo: boolean | null;
-  payload: { search?: string; mode?: "aluguel" | "compra"; dropBp?: number | null; targetCents?: number; priceCents?: number; source?: string; error?: string; favorite?: boolean } | null;
+  payload: { search?: string; dropBp?: number | null; targetCents?: number; priceCents?: number; source?: string; error?: string; favorite?: boolean } | null;
   unread: boolean;
 };
 
 export async function notificationViews(limit = 100): Promise<NotificationView[]> {
   const seenAt = (await getSettings()).notificationsSeenAt;
   const rows = await getDb()
-    .select({ n: notifications, title: properties.title, neighborhood: properties.neighborhood, totalCents: properties.totalCents, rentCents: properties.rentCents, salePriceCents: properties.salePriceCents, isDemo: properties.isDemo })
+    .select({ n: notifications, title: properties.title, neighborhood: properties.neighborhood, salePriceCents: properties.salePriceCents, isDemo: properties.isDemo })
     .from(notifications)
     .leftJoin(properties, eq(properties.id, notifications.propertyId))
+    .where(notRent)
     .orderBy(desc(notifications.createdAt))
     .limit(limit);
   return rows.map((r) => ({
     id: r.n.id, kind: r.n.kind, createdAt: r.n.createdAt, emailedAt: r.n.emailedAt, telegramAt: r.n.telegramAt, propertyId: r.n.propertyId,
-    title: r.title, neighborhood: r.neighborhood, totalCents: r.totalCents, rentCents: r.rentCents, salePriceCents: r.salePriceCents, isDemo: r.isDemo, payload: r.n.payload as NotificationView["payload"],
+    title: r.title, neighborhood: r.neighborhood, salePriceCents: r.salePriceCents, isDemo: r.isDemo, payload: r.n.payload as NotificationView["payload"],
     unread: !seenAt || r.n.createdAt > seenAt,
   }));
 }

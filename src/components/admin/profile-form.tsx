@@ -33,7 +33,7 @@ function Money({ id, label, value, onChange, hint }: { id: string; label: string
   );
 }
 
-/** Administração → Perfil e trabalho: workplaces and times, commute costs, finances and grade weights. */
+/** Administração → Perfil e trabalho: workplaces and times, commute costs, purchase money and grade weights. */
 export function ProfileForm({ profile }: { profile: Profile }) {
   const router = useRouter();
   const [saving, startSave] = useTransition();
@@ -44,9 +44,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
   const [km, setKm] = useState(reais(profile.carCostPerKmCents));
   const [parking, setParking] = useState(reais(profile.parkingPerDayCents));
   const [fare, setFare] = useState(reais(profile.transitFareCents));
-  const [income, setIncome] = useState(reais(profile.monthlyIncomeCents));
   const [savings, setSavings] = useState(reais(profile.savingsCents));
-  const [maxPct, setMaxPct] = useState(String(profile.maxInstallmentPct));
   const [weights, setWeights] = useState<Record<WeightKey, number>>(profile.weights);
   const [alerts, setAlerts] = useState(profile.alerts);
   const [alertGrade, setAlertGrade] = useState<"A" | "B">(profile.alertGrade);
@@ -61,9 +59,9 @@ export function ProfileForm({ profile }: { profile: Profile }) {
         carCostPerKmCents: cents(km) ?? 0,
         parkingPerDayCents: cents(parking) ?? 0,
         transitFareCents: cents(fare) ?? 0,
-        monthlyIncomeCents: cents(income),
+        monthlyIncomeCents: profile.monthlyIncomeCents,
         savingsCents: cents(savings),
-        maxInstallmentPct: Number(maxPct) || 30,
+        maxInstallmentPct: profile.maxInstallmentPct,
         weights,
         alerts,
         alertGrade,
@@ -102,13 +100,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <Money id="p-income" label="Renda familiar mensal bruta (R$)" value={income} onChange={setIncome} hint="Opcional. Usada para dizer se o imóvel cabe no orçamento." />
-        <Money id="p-savings" label="Reserva disponível para a compra (R$)" value={savings} onChange={setSavings} hint="Entrada + ITBI + cartório." />
-        <div className="space-y-1.5">
-          <Label htmlFor="p-pct">Parcela máxima (% da renda)</Label>
-          <Input id="p-pct" type="number" min={10} max={50} value={maxPct} onChange={(e) => setMaxPct(e.target.value)} />
-          <p className="text-xs text-muted-foreground">Bancos costumam aceitar até 30%.</p>
-        </div>
+        <Money id="p-savings" label="Dinheiro disponível para a compra (R$)" value={savings} onChange={setSavings} hint="Opcional. Preço, ITBI, escritura e registro precisam caber aqui." />
       </div>
 
       <div className="space-y-2">

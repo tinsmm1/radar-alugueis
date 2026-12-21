@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Copy, ExternalLink, FlaskConical, MapPin } from "lucide-react";
-import { EvChargerBadge, CostStatusBadge, DemoBadge, DropBadge, OpportunityBadges, PrecisionBadge, RiskBadge } from "@/components/property/badges";
+import { EvChargerBadge, DemoBadge, DropBadge, OpportunityBadges, ParkingBadge, PrecisionBadge, RiskBadge } from "@/components/property/badges";
 import { CompareButton } from "@/components/property/compare-button";
 import { FavoriteButton } from "@/components/property/favorite-button";
-import { CostBreakdown } from "@/components/detail/cost-breakdown";
+import { CashBudget } from "@/components/detail/cash-budget";
 import { FactsGrid } from "@/components/detail/facts-grid";
 import { Gallery } from "@/components/detail/gallery";
 import { LocationAnalysis } from "@/components/detail/location-analysis";
@@ -13,14 +13,14 @@ import { MiniMap } from "@/components/detail/mini-map";
 import { PriceHistory } from "@/components/detail/price-history";
 import { SaveToList } from "@/components/detail/save-to-list";
 import { SourcesList } from "@/components/detail/sources-list";
-import { TYPE_LABEL, type IptuPeriod, type PropertyType } from "@/domain/listing";
+import { typeLabel } from "@/domain/listing";
+import { SEARCH_PATH } from "@/domain/filters";
 import { brl, m2 } from "@/domain/money";
 import { STATUS_LABEL, type ListingStatus } from "@/domain/lifecycle";
 import { lists } from "@/server/favorites";
 import { getPropertyDetail } from "@/server/queries/property";
 import { isAuthenticated, requireAuth } from "@/auth/session";
-import { PurchasePanel, type RentEstimate } from "@/components/detail/purchase-panel";
-import { currentMode } from "@/server/mode";
+import { PurchasePanel } from "@/components/detail/purchase-panel";
 import { EvChargerPanel } from "@/components/detail/ev-charger-panel";
 import { EvaluationPanel } from "@/components/detail/evaluation-panel";
 import { PriceWatch } from "@/components/detail/price-watch";
@@ -30,10 +30,9 @@ import { PropertyCardView } from "@/components/property/card";
 import type { Evaluation } from "@/domain/evaluation";
 import { favoriteIds } from "@/server/favorites";
 import { similarProperties } from "@/server/queries/property";
-import { watchesFor } from "@/server/queries/watches";
+import { watchFor } from "@/server/queries/watches";
 import { CommutePanel } from "@/components/detail/commute-panel";
 import { DecisionPanel } from "@/components/detail/decision-panel";
-import { buyAffordability } from "@/domain/affordability";
 import type { CommuteSummary } from "@/domain/commute";
 import { locatedWorkplaces } from "@/domain/profile";
 import { quickCommute } from "@/server/commute/refresh";
@@ -59,44 +58,37 @@ export async function generateMetadata({ params }: PageProps<"/imovel/[id]">): P
   return { title: d ? (cleanTitle(d.property.title) ?? "Imóvel") : "Imóvel não encontrado" };
 }
 
-export default async function PropertyPage({ params, searchParams }: PageProps<"/imovel/[id]">) {
+export default async function PropertyPage({ params }: PageProps<"/imovel/[id]">) {
   // Each page verifies the session itself (defence in depth: the layout check alone can be skipped by partial renders).
   await requireAuth();
   const id = Number((await params).id);
   const [d, myLists] = await Promise.all([getPropertyDetail(id), lists()]);
   if (!d) notFound();
   const p = d.property;
-  // The view follows the hub mode, unless the property is offered only in the other one.
-  const wanted = await currentMode((await searchParams).modo);
-  const buy = wanted === "compra" ? p.forSale || !p.forRent : !p.forRent && p.forSale;
-  const saleData = (p.saleOpportunity ?? null) as { rentEstimate?: RentEstimate } | null;
-  const mode = buy ? "compra" : "aluguel";
-  const [watches, similar, profile] = await Promise.all([watchesFor(p.id), similarProperties(p, mode), getProfile()]);
+  const [watch, similar, profile] = await Promise.all([watchFor(p.id), similarProperties(p), getProfile()]);
   const hasProfile = locatedWorkplaces(profile).length > 0;
   const storedCommute = hasProfile ? ((p.commute ?? null) as CommuteSummary | null) : null;
   const commute = storedCommute ?? (hasProfile && p.lat != null && p.lng != null ? quickCommute(profile, { lat: p.lat, lng: p.lng }) : null);
-  const evaluation = ((buy ? p.saleEval : p.rentEval) ?? null) as Evaluation | null;
-  // The plan negotiates the rent (or the asking price); a rent watch follows the monthly total.
+  const evaluation = (p.saleEval ?? null) as Evaluation | null;
   const plan = evaluation?.negotiation ?? null;
-  const watchTarget = plan ? (buy ? plan.targetCents : plan.targetCents + Math.max(0, (p.totalCents ?? p.rentCents ?? 0) - (p.rentCents ?? 0))) : null;
-  const housingMonthly = buy ? (p.salePriceCents != null ? buyAffordability(p.salePriceCents, p.condoCents, p.iptuMonthlyCents, profile).housingMonthlyCents : null) : (p.totalCents ?? p.rentCents);
+  const housingMonthly = p.condoCents != null && p.iptuMonthlyCents != null ? p.condoCents + p.iptuMonthlyCents : null;
   const similarFavs = await favoriteIds(similar.map((s) => s.id));
-  const canonical = d.listings.find((l) => l.status !== "indisponivel" && l.rentCents != null && l.rentCents === p.rentCents) ?? d.listings[0];
-  const title = cleanTitle(p.title) ?? (p.type ? TYPE_LABEL[p.type as PropertyType] : "Imóvel");
+  const canonical = d.listings.find((l) => l.status !== "indisponivel" && l.salePriceCents != null && l.salePriceCents === p.salePriceCents) ?? d.listings[0];
+  const title = cleanTitle(p.title) ?? typeLabel(p.type);
   const photos = [...new Set(d.listings.flatMap((l) => l.photos))];
   const approximate = p.geoPrecision !== "exata";
   const address = p.street && !canonical?.addressHidden ? [p.street, p.number].filter(Boolean).join(", ") : null;
   const descriptions = [...new Set(d.listings.map((l) => l.description).filter((x): x is string => Boolean(x)))];
   return (
     <div className="mx-auto max-w-6xl space-y-5 px-4 py-5 lg:px-6">
-      <Link href={`/?modo=${mode}`} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+      <Link href={SEARCH_PATH} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-4" /> Voltar à busca
       </Link>
       {p.isDemo && (
         <div className="flex gap-3 rounded-xl border border-demo/30 bg-demo/8 p-4 text-sm">
           <FlaskConical className="mt-0.5 size-5 shrink-0 text-demo" />
           <p>
-            <b className="text-demo">Dado de demonstração.</b> Este anúncio é fictício, gerado só para mostrar a interface: não está disponível para aluguel nem para venda. A análise da localização usa camadas reais para o ponto sorteado.
+            <b className="text-demo">Dado de demonstração.</b> Este anúncio é fictício, gerado só para mostrar a interface: não está à venda. A análise da localização usa camadas reais para o ponto sorteado.
           </p>
         </div>
       )}
@@ -104,21 +96,15 @@ export default async function PropertyPage({ params, searchParams }: PageProps<"
         <div className="flex flex-wrap items-center gap-1.5">
           {p.isDemo && <DemoBadge />}
           <EvChargerBadge features={p.features} long className="px-2.5 py-1 text-sm" />
-          <GradeBadge score={buy ? p.saleEvalScore : p.rentEvalScore} long />
+          <ParkingBadge parking={p.parking} />
+          <GradeBadge score={p.saleEvalScore} long />
           <RiskBadge level={p.riskLevel} score={p.riskScore} />
-          <DropBadge dropBp={buy ? p.saleDropBp : p.dropBp} />
-          <OpportunityBadges data={buy ? p.saleOpportunity : p.opportunity} max={3} />
-          {!buy && <CostStatusBadge status={p.costStatus} />}
+          <DropBadge dropBp={p.saleDropBp} />
+          <OpportunityBadges data={p.saleOpportunity} max={3} />
           <PrecisionBadge precision={p.geoPrecision} />
           {p.status !== "ativo" && <span className="rounded-full bg-zinc-900 px-2 py-0.5 text-[11px] font-medium text-white">{STATUS_LABEL[p.status as ListingStatus]}</span>}
         </div>
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
-        {p.forRent && p.forSale && (
-          <div className="inline-flex rounded-lg border bg-muted/60 p-0.5 text-sm" role="tablist" aria-label="Ver este imóvel como">
-            <Link href={`/imovel/${p.id}?modo=aluguel`} role="tab" aria-selected={!buy} className={!buy ? "rounded-md bg-card px-3 py-1 font-medium shadow-xs" : "px-3 py-1 text-muted-foreground"}>Para alugar · {brl(p.totalCents)}/mês</Link>
-            <Link href={`/imovel/${p.id}?modo=compra`} role="tab" aria-selected={buy} className={buy ? "rounded-md bg-card px-3 py-1 font-medium shadow-xs" : "px-3 py-1 text-muted-foreground"}>À venda · {brl(p.salePriceCents)}</Link>
-          </div>
-        )}
         <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
           <MapPin className="mt-0.5 size-4 shrink-0" />
           {[address ?? "Endereço não divulgado pela fonte (localização aproximada)", p.neighborhood, p.regional && `Regional ${p.regional}`, "Belo Horizonte"].filter(Boolean).join(" · ")}
@@ -152,16 +138,21 @@ export default async function PropertyPage({ params, searchParams }: PageProps<"
               )}
             </div>
           </div>
-          <EvChargerPanel features={p.features} type={p.type} parking={p.parking} />
-          <Section id="avaliacao" title={`Avaliação do Radar · ${buy ? "compra" : "aluguel"}`}>
-            <EvaluationPanel evaluation={evaluation} mode={mode} />
+          <EvChargerPanel features={p.features} />
+          <Section id="avaliacao" title="Avaliação do Radar">
+            <EvaluationPanel evaluation={evaluation} />
           </Section>
           <Section id="deslocamento" title="Deslocamento até o trabalho">
-            <CommutePanel summary={commute} quick={hasProfile && !storedCommute && commute != null} hasProfile={hasProfile} maxCommuteMin={profile.maxCommuteMin} housingMonthlyCents={housingMonthly} housingLabel={buy ? "parcela SAC + condomínio + IPTU" : "custo mensal conhecido"} />
+            <CommutePanel summary={commute} quick={hasProfile && !storedCommute && commute != null} hasProfile={hasProfile} maxCommuteMin={profile.maxCommuteMin} housingMonthlyCents={housingMonthly} housingLabel="condomínio + IPTU" />
           </Section>
           <Section id="decisao" title="Negociação e decisão">
-            <DecisionPanel mode={mode} negotiation={evaluation?.negotiation ?? null} profile={profile} priceCents={p.salePriceCents} condoCents={p.condoCents} iptuMonthlyCents={p.iptuMonthlyCents} totalCents={p.totalCents} commuteCostCents={commute?.monthlyCostCents ?? null} />
+            <DecisionPanel negotiation={plan} profile={profile} priceCents={p.salePriceCents} />
           </Section>
+          {p.salePriceCents != null && (
+            <Section id="custos" title="Quanto custa comprar à vista">
+              <CashBudget priceCents={p.salePriceCents} />
+            </Section>
+          )}
           <Section id="ficha" title="Ficha do imóvel">
             <FactsGrid p={p} />
           </Section>
@@ -178,16 +169,16 @@ export default async function PropertyPage({ params, searchParams }: PageProps<"
             <LocationAnalysis facts={d.facts} analyzedAt={p.analyzedAt} />
           </Section>
           <Section id="historico" title="Histórico de preços">
-            <PriceHistory history={d.history} listings={d.listings} dropBp={buy ? p.saleDropBp : p.dropBp} droppedAt={buy ? p.saleDroppedAt : p.droppedAt} mode={buy ? "compra" : "aluguel"} />
+            <PriceHistory history={d.history} listings={d.listings} dropBp={p.saleDropBp} droppedAt={p.saleDroppedAt} />
           </Section>
-          <Section id="fontes" title={`Onde está anunciado (${d.listings.length})`} aside={<span className="text-xs text-muted-foreground">Menor preço: {buy ? brl(p.salePriceCents) : `${brl(p.rentCents)}/mês`}</span>}>
+          <Section id="fontes" title={`Onde está anunciado (${d.listings.length})`} aside={<span className="text-xs text-muted-foreground">Menor preço: {brl(p.salePriceCents)}</span>}>
             <SourcesList listings={d.listings} />
             {d.listings.length > 1 && <p className="mt-2 text-xs text-muted-foreground">Anúncios agrupados por endereço, área, quartos, preço e texto. Confira os detalhes em cada fonte.</p>}
           </Section>
           {similar.length > 0 && (
             <Section id="parecidos" title="Imóveis parecidos, melhor avaliados primeiro">
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {similar.map((s) => <PropertyCardView key={s.id} p={s} favorite={similarFavs.has(s.id)} mode={mode} compact />)}
+                {similar.map((s) => <PropertyCardView key={s.id} p={s} favorite={similarFavs.has(s.id)} compact />)}
               </div>
             </Section>
           )}
@@ -199,7 +190,7 @@ export default async function PropertyPage({ params, searchParams }: PageProps<"
                   <li key={x.otherListingId} className="flex items-center justify-between gap-3 p-3 text-sm">
                     <span className="flex min-w-0 items-center gap-2">
                       <Copy className="size-4 shrink-0 text-muted-foreground" />
-                      <span className="truncate">{cleanTitle(x.title) ?? "Anúncio"} · {x.sourceName} · {m2(x.areaM2)} · {brl(x.rentCents)}</span>
+                      <span className="truncate">{cleanTitle(x.title) ?? "Anúncio"} · {x.sourceName} · {m2(x.areaM2)} · {brl(x.salePriceCents)}</span>
                     </span>
                     <span className="flex shrink-0 items-center gap-3">
                       <span className="text-xs text-muted-foreground">semelhança {Math.round(x.score * 100)}%</span>
@@ -214,15 +205,7 @@ export default async function PropertyPage({ params, searchParams }: PageProps<"
 
         <aside className="space-y-5 lg:sticky lg:top-20 lg:self-start">
           <div className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
-            {buy ? (
-              <PurchasePanel priceCents={p.salePriceCents} priceM2Cents={p.salePriceM2Cents} condoCents={p.condoCents} iptuMonthlyCents={p.iptuMonthlyCents} estRentCents={p.estRentCents} yieldBp={p.grossYieldBp} estimate={saleData?.rentEstimate ?? null} />
-            ) : (
-              <CostBreakdown
-                input={{ rentCents: canonical?.rentCents ?? p.rentCents, condoCents: canonical?.condoCents ?? null, iptuCents: canonical?.iptuCents ?? null, iptuPeriod: (canonical?.iptuPeriod as IptuPeriod | null) ?? null, otherFeesCents: canonical?.otherFeesCents ?? null }}
-                areaM2={p.areaM2}
-                iptuRaw={canonical?.iptuCents ?? null}
-              />
-            )}
+            <PurchasePanel priceCents={p.salePriceCents} priceM2Cents={p.salePriceM2Cents} condoCents={p.condoCents} iptuMonthlyCents={p.iptuMonthlyCents} />
             <div className="mt-4 flex flex-wrap gap-2">
               <FavoriteButton id={p.id} initial={d.favoriteIn.length > 0} size="sm" />
               <SaveToList propertyId={p.id} lists={myLists} inLists={d.favoriteIn} />
@@ -232,10 +215,10 @@ export default async function PropertyPage({ params, searchParams }: PageProps<"
               Primeira identificação {p.firstSeenAt.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })} · Última verificação {p.lastSeenAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}
             </p>
           </div>
-          {(buy ? p.forSale : p.forRent) && p.status !== "indisponivel" && (
-            <PriceWatch propertyId={p.id} mode={mode} currentCents={buy ? p.salePriceCents : (p.totalCents ?? p.rentCents)} watch={watches.find((w) => w.mode === mode) ?? null} suggestedCents={watchTarget} />
+          {p.forSale && p.status !== "indisponivel" && (
+            <PriceWatch propertyId={p.id} currentCents={p.salePriceCents} watch={watch} suggestedCents={plan?.targetCents ?? null} />
           )}
-          <RelatedLinks p={p} mode={mode} />
+          <RelatedLinks p={p} />
         </aside>
       </div>
     </div>

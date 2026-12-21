@@ -1,20 +1,19 @@
 import { expect, test } from "@playwright/test";
 
-test("dashboard: totals, combined filters in the URL, demo flagged, list and map views", async ({ page }) => {
-  await page.goto("/");
+test("search: totals, combined filters in the URL, demo flagged, list and map views", async ({ page }) => {
+  await page.goto("/buscar");
   await expect(page.getByText("imóveis encontrados")).toBeVisible();
   await expect(page.getByText("Novos em 24 h", { exact: false })).toBeVisible();
   await expect(page.getByText("Demonstração").first()).toBeVisible();
-  // Several combined filters (criterion 1): bairro + bedrooms + total cost + feature.
-  await page.goto("/?bairros=Bairro%20Teste%2008&quartosMin=2&totalMax=4000&caracteristicas=elevador&fontes=planilha");
+  // Several combined filters (criterion 1): bairro + bedrooms + price + feature.
+  await page.goto("/buscar?bairros=Sion&quartosMin=2&precoMax=500000&caracteristicas=elevador&fontes=planilha");
   await expect(page.getByText("1 imóvel encontrado").or(page.getByText("1 imóveis encontrados"))).toBeVisible();
   const card = page.locator("article", { hasText: "Apartamento real de teste" });
   await expect(card).toBeVisible();
-  // Known monthly cost (criterion 2): 2.800 + 600 + 1.200/12 = 3.500.
-  await expect(card).toContainText("R$ 3.500");
+  await expect(card).toContainText("R$ 480.000");
   await expect(card).toContainText("IPTU R$ 100/mês");
   // Map view renders the MapLibre canvas (criterion 3).
-  await page.goto("/?vista=mapa");
+  await page.goto("/buscar?vista=mapa");
   await expect(page.locator("canvas.maplibregl-canvas")).toBeVisible({ timeout: 20_000 });
 });
 
