@@ -64,6 +64,13 @@
       "when": 1797895191211,
       "tag": "0008_estado_imovel",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797896395426,
+      "tag": "0010_somente_compra",
+      "breakpoints": true
     }
   ]
 }

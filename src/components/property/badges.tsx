@@ -1,7 +1,6 @@
-import { Award, CircleAlert, FlaskConical, MapPin, Sparkles, TrendingDown, Zap } from "lucide-react";
+import { Award, Car, CircleAlert, FlaskConical, MapPin, Sparkles, TrendingDown, Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { COST_STATUS_LABEL, type CostStatus } from "@/domain/cost";
+import { PRESET } from "@/domain/filters";
 import { pctBp } from "@/domain/money";
 import { SIGNAL_LABEL, type OpportunitySignal } from "@/domain/opportunity";
 import { INDEX_LABEL, type RiskIndex } from "@/domain/risk";
@@ -40,19 +39,6 @@ export function DemoBadge({ className }: { className?: string }) {
   );
 }
 
-export function CostStatusBadge({ status, missing }: { status: string | null; missing?: string[] }) {
-  if (!status || status === "completo") return null;
-  const label = COST_STATUS_LABEL[status as CostStatus];
-  const badge = <span className={cn(pill, "bg-amber-50 text-amber-700 ring-amber-200")}>{label}</span>;
-  if (!missing?.length) return badge;
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>{badge}</TooltipTrigger>
-      <TooltipContent>Não informado: {missing.join(", ")}. Valores ausentes não são contados como zero.</TooltipContent>
-    </Tooltip>
-  );
-}
-
 export function DropBadge({ dropBp, className }: { dropBp: number | null; className?: string }) {
   if (!dropBp || dropBp <= 0) return null;
   return (
@@ -63,13 +49,13 @@ export function DropBadge({ dropBp, className }: { dropBp: number | null; classN
 }
 
 export function OpportunityBadges({ data, max = 2 }: { data: unknown; max?: number }) {
-  const signals = ((data as { signals?: OpportunitySignal[] } | null)?.signals ?? []).slice(0, max);
+  const signals = ((data as { signals?: OpportunitySignal[] } | null)?.signals ?? []).filter((s) => s.kind in SIGNAL_LABEL).slice(0, max);
   return (
     <>
       {signals.map((s) => (
         <span key={s.kind} className={cn(pill, "bg-opportunity/10 text-opportunity ring-opportunity/25")}>
           <Sparkles className="size-3" aria-hidden />
-          {s.kind === "abaixo_mercado" ? `${s.pctBelow.toLocaleString("pt-BR")}% abaixo` : s.kind === "alto_rendimento" ? `Rende ${pctBp(s.yieldBp)} a.a.` : SIGNAL_LABEL[s.kind]}
+          {s.kind === "abaixo_mercado" ? `${s.pctBelow.toLocaleString("pt-BR")}% abaixo` : SIGNAL_LABEL[s.kind]}
         </span>
       ))}
     </>
@@ -108,15 +94,26 @@ export const GRADE_CLASS: Record<Grade, string> = {
   E: "bg-rose-100 text-rose-900 ring-rose-300",
 };
 
-/** Critical evaluation grade of the offer in the current mode ("A · 86"); nothing before the first evaluation. */
+/** Critical evaluation grade of the offer ("A · 86"); nothing before the first evaluation. */
 export function GradeBadge({ score, className, long }: { score: number | null | undefined; className?: string; long?: boolean }) {
   if (score == null) return null;
   const g = gradeOf(score);
   return (
-    <span className={cn(pill, "font-semibold", GRADE_CLASS[g], className)} title={`Avaliação do Radar: ${GRADE_LABEL[g]} (${score}/100). Compara preço, custos ou rendimento, risco, serviços e dados com imóveis parecidos.`}>
+    <span className={cn(pill, "font-semibold", GRADE_CLASS[g], className)} title={`Avaliação do Radar: ${GRADE_LABEL[g]} (${score}/100). Compara o anúncio com imóveis parecidos e resume a localização.`}>
       <Award className="size-3" aria-hidden />
       {long ? `Avaliação ${g} · ${GRADE_LABEL[g]}` : g}
       <span className="font-normal opacity-80">· {score}</span>
+    </span>
+  );
+}
+
+/** The owner needs 2 parking spaces: warns when the listing states fewer (old or followed properties). */
+export function ParkingBadge({ parking, className }: { parking: number | null; className?: string }) {
+  if (parking == null || parking >= PRESET.vagasMin) return null;
+  return (
+    <span className={cn(pill, "bg-amber-50 text-amber-800 ring-amber-300", className)} title="Você procura apartamentos com 2 vagas ou mais">
+      <Car className="size-3" aria-hidden />
+      {parking === 0 ? "Sem vaga" : `${parking} vaga`}
     </span>
   );
 }

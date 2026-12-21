@@ -1,5 +1,5 @@
 import { CalendarClock, Home, Ruler, Sparkle, TrendingDown, Wallet } from "lucide-react";
-import { brl, m2, pctBp } from "@/domain/money";
+import { brl, m2 } from "@/domain/money";
 import type { SearchStats } from "@/server/search";
 import type { UpdateInfo } from "@/server/dashboard";
 
@@ -22,25 +22,16 @@ function Stat({ icon: Icon, label, value, hint }: { icon: typeof Home; label: st
 }
 
 /** Totals of the filtered set (spec 2.1) and when the base was last updated. */
-export function StatsBar({ stats, update, className, mode = "aluguel" }: { stats: SearchStats; update: UpdateInfo; className?: string; mode?: "aluguel" | "compra" }) {
+export function StatsBar({ stats, update, className }: { stats: SearchStats; update: UpdateInfo; className?: string }) {
   const last = update.lastRunAt ?? update.lastCheckedAt;
   return (
     <div className={`-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0 xl:grid-cols-6 ${className ?? ""}`}>
       <Stat icon={Home} label="Imóveis" value={stats.total.toLocaleString("pt-BR")} hint={stats.total ? `${stats.located.toLocaleString("pt-BR")} no mapa` : undefined} />
-      {mode === "compra" ? (
-        <>
-          <Stat icon={Wallet} label="Preço médio" value={brl(stats.avgPriceCents)} hint={stats.medianPriceM2Cents != null ? `mediana ${brl(stats.medianPriceM2Cents)}/m²` : undefined} />
-          <Stat icon={TrendingDown} label="Menor preço" value={brl(stats.minPriceCents)} hint={stats.avgYieldBp != null ? `rendimento médio ${pctBp(stats.avgYieldBp)} a.a.` : undefined} />
-        </>
-      ) : (
-        <>
-          <Stat icon={Wallet} label="Aluguel médio" value={brl(stats.avgRentCents)} />
-          <Stat icon={TrendingDown} label="Menor aluguel" value={brl(stats.minRentCents)} hint={stats.minTotalCents != null ? `total a partir de ${brl(stats.minTotalCents)}` : undefined} />
-        </>
-      )}
+      <Stat icon={Wallet} label="Preço médio" value={brl(stats.avgPriceCents)} hint={stats.medianPriceM2Cents != null ? `mediana ${brl(stats.medianPriceM2Cents)}/m²` : undefined} />
+      <Stat icon={TrendingDown} label="Menor preço" value={brl(stats.minPriceCents)} />
       <Stat icon={Ruler} label="Área média" value={m2(stats.avgAreaM2)} />
       <Stat icon={Sparkle} label="Novos em 24 h" value={stats.new24h.toLocaleString("pt-BR")} />
-      <Stat icon={CalendarClock} label="Atualizado em" value={last ? dt.format(last) : "—"} hint={`próxima: ${time.format(update.nextRunAt)}`} />
+      <Stat icon={CalendarClock} label="Atualizado em" value={last ? dt.format(last) : "nunca"} hint={`próxima: ${time.format(update.nextRunAt)}`} />
     </div>
   );
 }

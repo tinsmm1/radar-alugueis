@@ -1,32 +1,32 @@
 import Link from "next/link";
 import { ArrowRight, Award, MapPinned } from "lucide-react";
 import { GRADE_CLASS } from "@/components/property/badges";
+import { searchHref } from "@/domain/filters";
 import { gradeOf } from "@/domain/evaluation";
-import { brl, pctBp } from "@/domain/money";
+import { brl } from "@/domain/money";
 import type { NeighborhoodStats } from "@/server/queries/neighborhoods";
 import { cn } from "@/lib/utils";
 
 const MIN_OFFERS = 3;
 
 /**
- * Critical ranking: best places (risk + services, any price) and best markets (mean evaluation
- * of the offers in the mode, with at least 3 offers). Each card links to its search.
+ * Critical ranking: best places (services, any price) and best markets (mean evaluation
+ * of the offers, with at least 3 offers). Each card links to its search.
  */
-export function BestNeighborhoods({ rows, mode }: { rows: NeighborhoodStats[]; mode: "aluguel" | "compra" }) {
-  const buy = mode === "compra";
+export function BestNeighborhoods({ rows }: { rows: NeighborhoodStats[] }) {
   const places = rows.filter((r) => r.place.score != null).sort((a, b) => b.place.score! - a.place.score! || b.count - a.count).slice(0, 5);
   const markets = rows.filter((r) => r.avgEval != null && r.count >= MIN_OFFERS).sort((a, b) => b.avgEval! - a.avgEval! || b.goodOffers - a.goodOffers).slice(0, 5);
-  const link = (r: NeighborhoodStats) => `/?modo=${mode}&bairros=${encodeURIComponent(r.name)}&ordem=melhor_avaliacao`;
-  const price = (r: NeighborhoodStats) => (buy ? `${brl(r.medianPriceM2Cents)}/m²${r.medianYieldBp != null ? ` · ${pctBp(r.medianYieldBp)} a.a.` : ""}` : `${brl(r.medianTotalCents)}/mês · ${brl(r.medianCostM2Cents)}/m²`);
+  const link = (r: NeighborhoodStats) => searchHref({ bairros: [r.name], ordem: "melhor_avaliacao" });
+  const price = (r: NeighborhoodStats) => `${brl(r.medianPriceM2Cents)}/m²`;
   if (!places.length && !markets.length) return null;
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <Ranking title="Melhores locais" icon={<MapPinned className="size-4 text-primary" />} subtitle="Risco médio dos imóveis analisados e serviços e transporte a 1 km do centro; não depende de preço.">
+      <Ranking title="Melhores locais" icon={<MapPinned className="size-4 text-primary" />} subtitle="Serviços e transporte a 1 km do centro; não depende de preço.">
         {places.map((r, i) => (
           <Row key={r.key} i={i} href={link(r)} name={r.name} regional={r.regional} grade={r.place.grade!} score={r.place.score!} note={[...r.place.pros.slice(0, 2), ...r.place.cons.slice(0, 1).map((c) => `⚠ ${c}`)].join(" · ")} />
         ))}
       </Ranking>
-      <Ranking title={buy ? "Melhores ofertas para comprar" : "Melhores ofertas para alugar"} icon={<Award className="size-4 text-primary" />} subtitle={`Avaliação média das ofertas do bairro (mínimo de ${MIN_OFFERS}): preço frente a parecidos, ${buy ? "rendimento" : "clareza dos custos"}, risco e serviços.`}>
+      <Ranking title="Melhores ofertas" icon={<Award className="size-4 text-primary" />} subtitle={`Avaliação média das ofertas do bairro (mínimo de ${MIN_OFFERS}): preço frente a parecidos, localização e dados do imóvel.`}>
         {markets.map((r, i) => (
           <Row key={r.key} i={i} href={link(r)} name={r.name} regional={r.regional} grade={gradeOf(r.avgEval!)} score={r.avgEval!} note={`${r.goodOffers} de ${r.count} com nota B ou melhor · ${price(r)}`} />
         ))}

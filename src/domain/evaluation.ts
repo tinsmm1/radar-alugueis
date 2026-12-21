@@ -7,7 +7,7 @@ import { WEIGHT_KEYS, type WeightKey } from "./profile";
 
 /**
  * Critical evaluation of one offer in one mode: a 0–100 grade made of explained parts (price
- * against comparables, running cost or yield, convenience, the home itself; geographic risk is a separate note),
+ * against comparables, running cost, convenience, the home itself; geographic risk is a separate note),
  * with strengths and points of attention. Unknown inputs score neutral and lower the
  * confidence; they are never read as good news.
  */
@@ -21,10 +21,8 @@ export type EvalInput = {
   comparableScope: "bairro" | "regional" | "regional_todos" | null;
   /** Recent price drop in basis points (last 30 days), if any. */
   recentDropBp: number | null;
-  /** Rent: whether the known monthly cost is complete. */
+  /** Whether condo and IPTU are both stated. */
   costComplete: boolean | null;
-  /** Buy: gross yield from the rent estimate (bp). */
-  yieldBp: number | null;
   facts: LocationFacts | null;
   risk: RiskIndex | null;
   parking: number | null;
@@ -130,7 +128,7 @@ export function evaluate(i: EvalInput): Evaluation {
     pros.push(`Preço reduzido em ${pctBp(i.recentDropBp)} nos últimos 30 dias.`);
   }
 
-  // Running cost (rent) or yield (buy) (15).
+  // Running cost (15).
   let second: EvalPart;
   if (i.mode === "aluguel") {
     let pts = 5;
@@ -143,24 +141,15 @@ export function evaluate(i: EvalInput): Evaluation {
     }
     second = { key: "custos", label: "Clareza dos custos", points: pts, max: 10 };
   } else {
-    let pts = 5;
-    if (i.yieldBp == null) {
+    // Buying: condo against similar homes, and whether condo and IPTU are stated.
+    const v = i.condoVsMedianPct;
+    let pts = v == null ? 5 : v <= -30 ? 2 : v <= -10 ? 4 : v >= 20 ? 10 : 7;
+    if (i.costComplete === false) {
       unknowns++;
-      cons.push("Sem aluguel estimado para calcular o rendimento (faltam aluguéis comparáveis).");
-    } else if (i.yieldBp >= 600) {
-      pts = 10;
-      pros.push(`Rendimento bruto estimado alto: ${pctBp(i.yieldBp)} ao ano.`);
-    } else if (i.yieldBp >= 450) {
-      pts = 7;
-      pros.push(`Rendimento bruto estimado de ${pctBp(i.yieldBp)} ao ano.`);
-    } else if (i.yieldBp >= 350) pts = 4;
-    else {
-      pts = 1;
-      cons.push(`Rendimento bruto estimado baixo: ${pctBp(i.yieldBp)} ao ano.`);
+      pts = Math.min(pts, 5);
+      cons.push("Condomínio ou IPTU não informado: confirme com o anunciante.");
     }
-    if (i.condoVsMedianPct != null && i.condoVsMedianPct <= -30) pts = Math.max(0, pts - 2);
-    else if (i.condoVsMedianPct != null && i.condoVsMedianPct >= 20) pts = Math.min(10, pts + 1);
-    second = { key: "rendimento", label: "Rendimento estimado", points: pts, max: 10 };
+    second = { key: "custos", label: "Condomínio e IPTU", points: pts, max: 10 };
   }
   if (i.condoVsMedianPct != null && i.condoVsMedianPct <= -30) cons.push(`Condomínio por m² ${Math.round(-i.condoVsMedianPct)}% acima dos parecidos: pesa no custo mensal.`);
   else if (i.condoVsMedianPct != null && i.condoVsMedianPct >= 20) pros.push(`Condomínio por m² ${Math.round(i.condoVsMedianPct)}% abaixo dos parecidos.`);

@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useMemo, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { EMPTY_FILTER, filterFromParams, filterToParams, type Filter } from "@/domain/filters";
+import { filterFromParams, filterToParams, PRESET_FILTER, type Filter } from "@/domain/filters";
 
 export type View = "dividido" | "lista" | "mapa";
 export const VIEWS: View[] = ["dividido", "lista", "mapa"];
@@ -42,7 +42,8 @@ export function useFilterNav() {
     page,
     pending,
     update: (patch: Partial<Filter>) => go({ ...filter, ...patch }),
-    clear: () => go({ ...EMPTY_FILTER, ordem: filter.ordem }),
+    /** Back to the owner's preset (price range, 2+ bedrooms, 2+ parking spaces), never to an empty filter. */
+    clear: () => go({ ...PRESET_FILTER, ordem: filter.ordem }),
     setView: (v: View) => go(filter, { vista: v === "dividido" ? null : v, pagina: page > 1 ? String(page) : null }),
     setPage: (n: number) => go(filter, { pagina: n > 1 ? String(n) : null }),
     /** Toggles a value inside a list field (bairros, regionais, tipos...). */

@@ -1,8 +1,8 @@
 import "server-only";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { apifyTaskId } from "@/domain/apify";
 import { actorPricing, planRun, type RunPlan } from "@/domain/apify-budget";
-import { actorInput, isDefaultFilters, type Business } from "@/domain/collect-filters";
+import { actorFields, actorInput, taskDeal, type ActorFields, type Deal } from "@/domain/actor-input";
 import { getDb } from "@/db";
 import { sources } from "@/db/schema";
 import { optionalEnv } from "@/lib/env";
@@ -15,6 +15,9 @@ const MAX_BYTES = 25 * 1024 * 1024;
 const MAX_ITEMS_READ = 5_000;
 /** A new run starts only when the last one began this long ago (one run per day per task). */
 const MIN_HOURS_BETWEEN_RUNS = 20;
+
+/** Reason shown for a task that searches rentals. */
+export const RENT_TASK = "Tarefa de aluguel: o Radar só busca imóveis à venda, então ela não é executada e todo o crédito fica para a compra.";
 
 /** Thrown when the source cannot run yet (missing token): recorded as skipped, not failed. */
 export class ApifySkip extends Error {}
@@ -70,13 +73,40 @@ export async function fetchApifyItems(task: string): Promise<unknown[]> {
   return Array.isArray(items) ? items : [];
 }
 
+/** A task searches rent or sale; null when nothing in it says so or it cannot be read. */
+export async function apifyTaskDeal(task: string, name = ""): Promise<Deal> {
+  try {
+    return taskDeal(data(await call(taskPath(task))).input, name);
+  } catch {
+    return taskDeal(null, name);
+  }
+}
+
+/** Active Apify sources that share the credit: rent tasks never run, so they do not count. */
+async function activeSaleTasks(): Promise<number> {
+  const rows = await getDb().select({ url: sources.url, name: sources.name }).from(sources).where(and(eq(sources.adapter, "apify"), eq(sources.status, "ativa")));
+  const deals = await Promise.all(rows.map((r) => (r.url ? apifyTaskDeal(r.url, r.name) : null)));
+  return deals.filter((d) => d !== "RENTAL").length;
+}
+
+/** Input fields the robot declares in its current build; null when they cannot be read. */
+async function robotFields(actId: string): Promise<ActorFields | null> {
+  if (!actId) return null;
+  try {
+    return actorFields(data(await call(`${API}/acts/${encodeURIComponent(actId)}/builds/default`)));
+  } catch (err) {
+    logger.info({ msg: (err as Error).message }, "apify robot schema not available");
+    return null;
+  }
+}
+
 /** Works out today's caps from the account usage and the actor's current price. */
 export async function planApifyRun(task: string, now = new Date()): Promise<RunPlan> {
   const base = taskPath(task);
   const [taskInfo, limits, active] = await Promise.all([
     call(base),
     call(`${API}/users/me/limits`),
-    getDb().select({ id: sources.id }).from(sources).where(and(eq(sources.adapter, "apify"), inArray(sources.status, ["ativa"]))),
+    activeSaleTasks(),
   ]);
   const actId = String(data(taskInfo).actId ?? "");
   if (!actId) throw new Error("Não foi possível identificar o robô da tarefa no Apify.");
@@ -92,16 +122,18 @@ export async function planApifyRun(task: string, now = new Date()): Promise<RunP
     accountLimitUsd: typeof caps.maxMonthlyUsageUsd === "number" ? caps.maxMonthlyUsageUsd : null,
     cycleEnd: Number.isNaN(cycleEnd.getTime()) ? new Date(now.getFullYear(), now.getMonth() + 1, 1) : cycleEnd,
     now,
-    activeTasks: active.length,
+    activeTasks: active,
   });
 }
 
 /**
  * Starts today's run of the task (at most one per day) with the automatic caps. Its results are read
- * by the next collection. Never throws: a failure here must not lose the listings already read.
+ * by the next collection. Rent tasks never start. Never throws: a failure here must not lose the listings already read.
  */
-export async function startDailyApifyRun(task: string, now = new Date()): Promise<string> {
+export async function startDailyApifyRun(task: string, name = "", now = new Date()): Promise<string> {
   try {
+    const taskInfo = data(await call(taskPath(task)));
+    if (taskDeal(taskInfo.input, name) === "RENTAL") return RENT_TASK;
     const last = data(await call(`${taskPath(task)}/runs/last`, { notFound: "null" }));
     const startedAt = new Date(String(last.startedAt ?? 0)).getTime();
     if (last.status === "RUNNING" || last.status === "READY") return "Execução do Apify ainda em andamento.";
@@ -112,11 +144,10 @@ export async function startDailyApifyRun(task: string, now = new Date()): Promis
     if (plan.timeoutSecs) q.set("timeout", String(plan.timeoutSecs));
     if (plan.memoryMbytes) q.set("memory", String(plan.memoryMbytes));
     // The owner's filters go with the run (merged over the task input), so the robot only charges for matching listings.
-    const [taskInfo, filters] = await Promise.all([call(taskPath(task)), getCollectFilters()]);
-    const input = (data(taskInfo).input ?? {}) as Obj;
-    const business: Business = input.business === "SALE" || input.business === "RENTAL" ? input.business : null;
-    await call(`${taskPath(task)}/runs?${q.toString()}`, { method: "POST", body: actorInput(filters, business) });
-    const note = `${isDefaultFilters(filters) ? "" : "Com filtros. "}Execução iniciada: até ${plan.maxItems} anúncios e US$ ${plan.maxChargeUsd.toFixed(2)} (restam US$ ${plan.budgetLeftUsd.toFixed(2)} para ${plan.runsLeft} execuções no ciclo).`;
+    const [filters, fields] = await Promise.all([getCollectFilters(), robotFields(String(taskInfo.actId ?? ""))]);
+    const request = actorInput(filters, (taskInfo.input ?? {}) as Obj, fields);
+    await call(`${taskPath(task)}/runs?${q.toString()}`, { method: "POST", body: request.input });
+    const note = `Filtros enviados ao robô: ${request.applied.join(", ")}. Execução iniciada: até ${plan.maxItems} anúncios e US$ ${plan.maxChargeUsd.toFixed(2)} (restam US$ ${plan.budgetLeftUsd.toFixed(2)} para ${plan.runsLeft} execuções no ciclo).`;
     logger.info({ task: apifyTaskId(task), ...plan }, "apify run started");
     return note;
   } catch (err) {

@@ -34,13 +34,13 @@ export default async function SourcesPage() {
       </Section>
       <Section
         title="Portais via Apify (coleta automática)"
-        description="Robôs prontos do Apify leem ZAP, Viva Real, OLX, QuintoAndar, Imovelweb e outros. Crie as tarefas no Apify (uma de aluguel e outra de venda); o Radar inicia uma execução por dia de cada uma e calcula sozinho o limite de anúncios e de gasto para o crédito grátis de US$ 5 durar o mês todo."
+        description="Robôs prontos do Apify leem ZAP, Viva Real, OLX, QuintoAndar, Imovelweb e outros. Cadastre só tarefas de venda: o Radar inicia uma execução por dia de cada uma e calcula sozinho o limite de anúncios e de gasto para o crédito grátis de US$ 5 durar o mês todo. Tarefas de aluguel são pausadas e não gastam crédito."
       >
         <ApifyForm hasToken={envState("APIFY_TOKEN") === "valid"} />
       </Section>
       <Section
         title="Filtros da coleta automática"
-        description="Padrão: o robô traz todos os apartamentos e casas de BH. Com filtros, ele busca só o que você escolher e o crédito rende mais. Valem para as tarefas de aluguel e de venda a partir da próxima execução."
+        description="Só apartamentos à venda, dentro dos seus limites e dos bairros da região de interesse. Valem a partir da próxima execução."
       >
         <ApifyFiltersForm initial={filters} summary={describeFilters(filters)} />
       </Section>

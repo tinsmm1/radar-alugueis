@@ -1,13 +1,13 @@
 "use client";
 import Link from "next/link";
 import { FlaskConical, X } from "lucide-react";
+import { searchHref } from "@/domain/filters";
 import type { NeighborhoodStats } from "@/server/queries/neighborhoods";
 import { cn } from "@/lib/utils";
-import { columnsFor } from "./columns";
+import { COLUMNS } from "./columns";
 
 /** Up to 4 neighbourhoods side by side; the best value of each metric is highlighted. */
-export function NeighborhoodCompare({ rows, onRemove, mode = "aluguel" }: { rows: NeighborhoodStats[]; onRemove: (key: string) => void; mode?: "aluguel" | "compra" }) {
-  const COLUMNS = columnsFor(mode);
+export function NeighborhoodCompare({ rows, onRemove }: { rows: NeighborhoodStats[]; onRemove: (key: string) => void }) {
   const best = new Map<string, number>();
   for (const c of COLUMNS) {
     const vals = rows.map(c.value).filter((v): v is number => v != null);
@@ -23,7 +23,7 @@ export function NeighborhoodCompare({ rows, onRemove, mode = "aluguel" }: { rows
               <th key={r.key} className="p-3 text-left align-top">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <Link href={`/?modo=${mode}&bairros=${encodeURIComponent(r.name)}&ordem=melhor_avaliacao`} className="font-semibold hover:text-primary">{r.name}</Link>
+                    <Link href={searchHref({ bairros: [r.name], ordem: "melhor_avaliacao" })} className="font-semibold hover:text-primary">{r.name}</Link>
                     <p className="text-xs font-normal text-muted-foreground">Regional {r.regional ?? "?"}</p>
                     {r.demoCount > 0 && (
                       <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-normal text-demo">

@@ -2,15 +2,14 @@ import { gradeOf, type Grade } from "./evaluation";
 import { median, percentile } from "./opportunity";
 
 /**
- * Region comparison (regional or neighbourhood) for one mode: price level and spread,
- * yield (buy), commute to the owner's workplaces, quality of what is on offer, geographic
+ * Region comparison (regional or neighbourhood) for buying: price level and spread,
+ * commute to the owner's workplaces, quality of what is on offer, geographic
  * risk (shown, never counted — owner decision) and the "melhores posições": areas that no
  * other area beats at the same time on price per m² and on commute time (Pareto frontier).
  */
 export type RegionRow = {
   area: string | null;
   priceM2Cents: number | null;
-  yieldBp: number | null;
   commuteMin: number | null;
   evalScore: number | null;
   inFloodArea: boolean | null;
@@ -23,7 +22,6 @@ export type RegionStats = {
   medianPriceM2Cents: number | null;
   p25PriceM2Cents: number | null;
   p75PriceM2Cents: number | null;
-  medianYieldBp: number | null;
   medianCommuteMin: number | null;
   avgEval: number | null;
   goodOffers: number;
@@ -38,7 +36,7 @@ export type RegionStats = {
 
 export const MIN_REGION_SAMPLE = 3;
 export const REGIONS_NOTE =
-  "Medianas dos imóveis ativos coletados pelo Radar em cada área. A nota da região combina preço por m² (frente às outras áreas), tempo até o trabalho e a qualidade das ofertas; o risco geográfico aparece ao lado e não entra na nota. Áreas com menos de 3 imóveis ficam sem nota.";
+  "Medianas dos apartamentos dentro dos seus critérios (preço, quartos e vagas) em cada área. A nota da região combina preço por m² (frente às outras áreas), tempo até o trabalho e a qualidade das ofertas; o risco geográfico aparece ao lado e não entra na nota. Áreas com menos de 3 imóveis ficam sem nota.";
 
 const pct = (xs: Array<boolean | null>) => {
   const known = xs.filter((x): x is boolean => x != null);
@@ -46,7 +44,7 @@ const pct = (xs: Array<boolean | null>) => {
 };
 const def = <T,>(xs: Array<T | null>) => xs.filter((x): x is T => x != null);
 
-export function compareRegions(rows: RegionRow[], opts: { maxCommuteMin: number; mode: "aluguel" | "compra" }): RegionStats[] {
+export function compareRegions(rows: RegionRow[], opts: { maxCommuteMin: number }): RegionStats[] {
   const groups = new Map<string, RegionRow[]>();
   for (const r of rows) {
     if (!r.area) continue;
@@ -59,7 +57,6 @@ export function compareRegions(rows: RegionRow[], opts: { maxCommuteMin: number;
     return {
       area, count: rs.length,
       medianPriceM2Cents: median(prices), p25PriceM2Cents: percentile(prices, 25), p75PriceM2Cents: percentile(prices, 75),
-      medianYieldBp: median(def(rs.map((r) => r.yieldBp))),
       medianCommuteMin: median(commute),
       avgEval: evals.length ? Math.round(evals.reduce((s, x) => s + x, 0) / evals.length) : null,
       goodOffers: evals.filter((e) => e >= 65).length,
@@ -85,7 +82,6 @@ export function compareRegions(rows: RegionRow[], opts: { maxCommuteMin: number;
     if (priceF <= 0.2) s.cons.push("Entre as áreas mais caras por m²");
     if (m != null && m <= Math.min(25, opts.maxCommuteMin * 0.6)) s.pros.push(`Trabalho a ~${Math.round(m)} min (mediana)`);
     if (m != null && m > opts.maxCommuteMin) s.cons.push(`Trabalho a ~${Math.round(m)} min, acima do seu limite`);
-    if (opts.mode === "compra" && s.medianYieldBp != null && s.medianYieldBp >= 550) s.pros.push("Rendimento bruto mediano alto");
     if (s.goodOffers >= 2) s.pros.push(`${s.goodOffers} ofertas com nota B ou melhor`);
     if (s.floodPct != null && s.floodPct >= 30) s.cons.push(`${s.floodPct}% dos imóveis em área suscetível a inundação`);
   }

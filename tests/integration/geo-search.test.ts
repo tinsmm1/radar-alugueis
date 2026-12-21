@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { getDb } from "@/db";
 import { areas, layers, listings, properties, riskAreas, sources, urbanFeatures } from "@/db/schema";
 import { EMPTY_LISTING, type NormalizedListing } from "@/domain/listing";
-import { filterSchema, type Filter } from "@/domain/filters";
+import { filterSchema, SORTS, type Filter } from "@/domain/filters";
 import { analysisItems } from "@/domain/risk";
 
 const { ensureSeeded } = await import("@/server/settings");
@@ -16,7 +16,7 @@ const { assertPublicUrl, safeFetch, isPrivateAddress } = await import("@/server/
 const { exportPropertiesCsv } = await import("@/server/export");
 
 const square = (lng: number, lat: number, d: number) => ({ type: "Polygon", coordinates: [[[lng - d, lat - d], [lng + d, lat - d], [lng + d, lat + d], [lng - d, lat + d], [lng - d, lat - d]]] });
-const L = (id: string, over: Partial<NormalizedListing>): NormalizedListing => ({ ...EMPTY_LISTING, externalId: id, type: "apartamento", rentCents: 250_000, condoCents: 50_000, iptuCents: 10_000, iptuPeriod: "mensal", areaM2: 70, bedrooms: 2, bathrooms: 1, parking: 1, city: "Belo Horizonte", ...over });
+const L = (id: string, over: Partial<NormalizedListing>): NormalizedListing => ({ ...EMPTY_LISTING, externalId: id, type: "apartamento", salePriceCents: 50_000_000, condoCents: 50_000, iptuCents: 10_000, iptuPeriod: "mensal", areaM2: 70, bedrooms: 2, bathrooms: 1, parking: 1, city: "Belo Horizonte", ...over });
 
 describe("geography and search", () => {
   beforeAll(async () => {
@@ -28,9 +28,9 @@ describe("geography and search", () => {
     await db.insert(urbanFeatures).values({ kind: "metro", name: "Estação Teste", geom: sql`ST_SetSRID(ST_MakePoint(-43.9472, -19.9), 4326)` } as never);
     const s = (await db.insert(sources).values({ key: "geo-src", adapter: "planilha", name: "geo", status: "ativa" }).returning())[0];
     await storeListings(s, [
-      L("in-flood", { neighborhood: "Funcionários", street: "Rua A", number: "1", lat: -19.9, lng: -43.95, features: ["elevador", "piscina"], rentCents: 300_000 }),
-      L("dry", { neighborhood: "Lourdes", street: "Rua B", number: "2", lat: -19.93, lng: -43.94, bedrooms: 3, areaM2: 100, rentCents: 500_000, advertiserType: "proprietario" }),
-      L("no-loc", { neighborhood: "Centro", rentCents: 150_000, condoCents: null }),
+      L("in-flood", { neighborhood: "Funcionários", street: "Rua A", number: "1", lat: -19.9, lng: -43.95, features: ["elevador", "piscina"], salePriceCents: 60_000_000 }),
+      L("dry", { neighborhood: "Lourdes", street: "Rua B", number: "2", lat: -19.93, lng: -43.94, bedrooms: 3, areaM2: 100, salePriceCents: 90_000_000, advertiserType: "proprietario" }),
+      L("no-loc", { neighborhood: "Centro", salePriceCents: 30_000_000, condoCents: null }),
     ], {}, { fullSnapshot: false });
   });
 
@@ -51,20 +51,16 @@ describe("geography and search", () => {
 
   it("every filter field runs as valid SQL", async () => {
     const values: Partial<Filter> = {
-      q: "rua", bairros: ["Lourdes"], regionais: ["Centro-Sul"], perto: "-19.93,-43.94", raioKm: 1, bbox: "-44,-20,-43.8,-19.8", aluguelMin: 1, aluguelMax: 9999, condoMin: 0, condoMax: 9999,
-      iptuMin: 0, iptuMax: 9999, totalMin: 0, totalMax: 99999, m2Max: 999, areaMin: 1, areaMax: 999, quartosMin: 1, quartosMax: 5, suitesMin: 0, banheirosMin: 1, vagasMin: 0,
+      q: "rua", bairros: ["Lourdes"], regionais: ["Centro-Sul"], perto: "-19.93,-43.94", raioKm: 1, bbox: "-44,-20,-43.8,-19.8", condoMin: 0, condoMax: 9999,
+      iptuMin: 0, iptuMax: 9999, areaMin: 1, areaMax: 999, quartosMin: 1, quartosMax: 5, suitesMin: 0, banheirosMin: 1, vagasMin: 0,
       tipos: ["apartamento"], caracteristicas: ["elevador"], recentesDias: 7, atualizadosDias: 7, reducao: true, anunciante: "proprietario", localizacao: "confirmada", custoCompleto: true,
       riscoMax: "moderado", semInundacao: true, oportunidades: true, incluirIndisponiveis: true, favoritos: true, fontes: ["geo-src"],
-      precoMin: 1, precoMax: 9_000_000, precoM2Max: 50_000, rendimentoMin: 3.5,
+      precoMin: 1, precoMax: 9_000_000, precoM2Max: 50_000,
     };
-    for (const modo of ["aluguel", "compra"] as const) {
-      for (const [k, v] of Object.entries(values)) {
-        for (const ordem of ["relevancia", "menor_m2", "menor_risco", "menor_preco", "menor_preco_m2", "maior_rendimento", "maior_reducao", "oportunidade"] as const) {
-          await expect(searchProperties(filterSchema.parse({ modo, [k]: v, ordem }))).resolves.toBeDefined();
-        }
-      }
-      await expect(mapPoints(filterSchema.parse({ ...values, modo }))).resolves.toBeDefined();
+    for (const [k, v] of Object.entries(values)) {
+      for (const ordem of SORTS) await expect(searchProperties(filterSchema.parse({ [k]: v, ordem }))).resolves.toBeDefined();
     }
+    await expect(mapPoints(filterSchema.parse(values))).resolves.toBeDefined();
     await expect(searchProperties(filterSchema.parse(values))).resolves.toBeDefined();
   });
 
@@ -73,16 +69,14 @@ describe("geography and search", () => {
     expect(await run({})).toEqual(["Centro", "Funcionários", "Lourdes"]);
     expect(await run({ bairros: ["lourdes"] })).toEqual(["Lourdes"]);
     expect(await run({ caracteristicas: ["piscina"] })).toEqual(["Funcionários"]);
-    expect(await run({ totalMax: 3600 })).toEqual(["Centro", "Funcionários"]);
+    expect(await run({ precoMax: 600_000 })).toEqual(["Centro", "Funcionários"]);
     expect(await run({ custoCompleto: true })).toEqual(["Funcionários", "Lourdes"]);
     expect(await run({ perto: "-19.93,-43.94", raioKm: 0.5 })).toEqual(["Lourdes"]);
     expect(await run({ semInundacao: true })).toEqual(["Lourdes"]);
     expect(await run({ anunciante: "proprietario" })).toEqual(["Lourdes"]);
     expect(await run({ localizacao: "aproximada" })).toEqual(["Centro"]);
-    // Buy mode only lists properties for sale (this fixture has none).
-    expect(await run({ modo: "compra" })).toEqual([]);
     const stats = (await searchProperties(filterSchema.parse({ fontes: ["geo-src"] }))).stats;
-    expect(stats).toMatchObject({ total: 3, minRentCents: 150_000, new24h: 3, located: 2 });
+    expect(stats).toMatchObject({ total: 3, minPriceCents: 30_000_000, new24h: 3, located: 2 });
     expect((await mapPoints(filterSchema.parse({ fontes: ["geo-src"] }))).length).toBe(2);
     expect((await facets()).bairros.map((b) => b.name)).toEqual(expect.arrayContaining(["Lourdes", "Centro"]));
     const ids = (await getDb().select({ id: properties.id }).from(properties)).map((r) => r.id);

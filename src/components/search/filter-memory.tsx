@@ -2,9 +2,10 @@
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-/** Not remembered: the hub mode (it picks the slot), the view, the page and the map area. */
+/** Not remembered: the view, the page and the map area ("modo" comes only from old links). */
 const SKIP = new Set(["modo", "vista", "pagina", "bbox"]);
-const key = (modo: string) => `radar_filtros_${modo}`;
+/** Same key as the buying mode of the previous version, so its filters are kept. */
+const KEY = "radar_filtros_compra";
 
 function filterParams(params: URLSearchParams): URLSearchParams {
   const out = new URLSearchParams();
@@ -13,7 +14,7 @@ function filterParams(params: URLSearchParams): URLSearchParams {
 }
 
 /**
- * Keeps the search filters across pages and visits (one set per mode). Coming back to the search
+ * Keeps the search filters across pages and visits. Coming back to the search
  * without filters in the URL restores the last ones; they only go away when every filter is
  * removed, as "Limpar tudo" does. Browser storage may be unavailable: then it simply does nothing.
  */
@@ -24,24 +25,21 @@ export function FilterMemory() {
   const first = useRef(true);
 
   useEffect(() => {
-    const modo = params.get("modo") ?? "aluguel";
     const current = filterParams(new URLSearchParams(params.toString()));
     try {
       if (first.current) {
         first.current = false;
-        const saved = localStorage.getItem(key(modo));
+        const saved = localStorage.getItem(KEY);
         if (!current.toString() && saved) {
           const next = new URLSearchParams(saved);
-          for (const k of ["modo", "vista"]) {
-            const v = params.get(k);
-            if (v) next.set(k, v);
-          }
+          const view = params.get("vista");
+          if (view) next.set("vista", view);
           router.replace(`${pathname}?${next.toString()}`, { scroll: false });
           return;
         }
       }
-      if (current.toString()) localStorage.setItem(key(modo), current.toString());
-      else localStorage.removeItem(key(modo));
+      if (current.toString()) localStorage.setItem(KEY, current.toString());
+      else localStorage.removeItem(KEY);
     } catch {
       // Storage blocked (private mode, policy): filters stay in the URL only.
     }

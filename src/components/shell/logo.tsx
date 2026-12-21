@@ -12,7 +12,7 @@ export function Logo({ className, withText = true }: { className?: string; withT
       </svg>
       {withText && (
         <span className="text-[15px] leading-none">
-          Radar <span className="text-primary">Aluguéis</span> <span className="text-muted-foreground">BH</span>
+          Radar <span className="text-primary">Apê</span> <span className="text-muted-foreground">BH</span>
         </span>
       )}
     </span>

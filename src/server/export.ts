@@ -1,6 +1,7 @@
 import "server-only";
 import { asc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
+import { onSale } from "./search";
 import { favoriteLists, favorites, properties, savedSearches, settings, sources } from "@/db/schema";
 
 /**
@@ -25,9 +26,8 @@ export async function exportJson(): Promise<Record<string, unknown>> {
 }
 
 const COLUMNS = [
-  "id", "titulo", "tipo", "bairro", "regional", "rua", "numero", "latitude", "longitude", "precisao_local", "para_alugar", "a_venda", "aluguel", "preco_venda",
-  "preco_venda_m2", "aluguel_estimado", "rendimento_bruto_pct", "condominio", "iptu_mensal",
-  "custo_total_conhecido", "situacao_custo", "custo_m2", "area_m2", "quartos", "suites", "banheiros", "vagas", "caracteristicas", "fontes",
+  "id", "titulo", "tipo", "bairro", "regional", "rua", "numero", "latitude", "longitude", "precisao_local", "preco_venda",
+  "preco_venda_m2", "condominio", "iptu_mensal", "avaliacao", "area_m2", "quartos", "suites", "banheiros", "vagas", "caracteristicas", "fontes",
   "anuncios", "situacao", "demonstracao", "risco_nivel", "risco_indice", "primeira_vez", "ultima_verificacao",
 ] as const;
 
@@ -40,14 +40,14 @@ const cell = (v: unknown) => {
 };
 const reais = (c: number | null) => (c == null ? null : (c / 100).toFixed(2).replace(".", ","));
 
-/** Active properties as CSV (";" separated, UTF-8 with BOM for spreadsheets). */
+/** Active apartments for sale as CSV (";" separated, UTF-8 with BOM for spreadsheets). */
 export async function exportPropertiesCsv(): Promise<string> {
-  const rows = await getDb().select().from(properties).where(sql`${properties.listingCount} > 0 and ${properties.status} <> 'indisponivel'`).orderBy(asc(properties.id));
+  const rows = await getDb().select().from(properties).where(sql`${onSale} and ${properties.listingCount} > 0 and ${properties.status} <> 'indisponivel'`).orderBy(asc(properties.id));
   const lines = rows.map((p) =>
     [
-      p.id, p.title, p.type, p.neighborhood, p.regional, p.street, p.number, p.lat, p.lng, p.geoPrecision, p.forRent ? "sim" : "não", p.forSale ? "sim" : "não", reais(p.rentCents), reais(p.salePriceCents),
-      reais(p.salePriceM2Cents), reais(p.estRentCents), p.grossYieldBp == null ? null : (p.grossYieldBp / 100).toFixed(2).replace(".", ","), reais(p.condoCents), reais(p.iptuMonthlyCents),
-      reais(p.totalCents), p.costStatus, reais(p.costPerM2Cents), p.areaM2, p.bedrooms, p.suites, p.bathrooms, p.parking, p.features, p.sourceKeys,
+      p.id, p.title, p.type, p.neighborhood, p.regional, p.street, p.number, p.lat, p.lng, p.geoPrecision, reais(p.salePriceCents),
+      reais(p.salePriceM2Cents), reais(p.condoCents), reais(p.iptuMonthlyCents),
+      p.saleEvalScore, p.areaM2, p.bedrooms, p.suites, p.bathrooms, p.parking, p.features, p.sourceKeys,
       p.listingCount, p.status, p.isDemo ? "sim" : "não", p.riskLevel, p.riskScore, p.firstSeenAt, p.lastSeenAt,
     ]
       .map(cell)

@@ -15,7 +15,7 @@ const facts: LocationFacts = {
 };
 
 const good: EvalInput = {
-  mode: "aluguel", priceVsMedianPct: 20, comparables: 12, comparableScope: "bairro", recentDropBp: 500, costComplete: true, yieldBp: null, facts,
+  mode: "aluguel", priceVsMedianPct: 20, comparables: 12, comparableScope: "bairro", recentDropBp: 500, costComplete: true, facts,
   risk: { score: 0, level: "baixo", confidence: "normal", reasons: [] }, parking: 1, featureCount: 6, areaM2: 70, exactLocation: true, sources: 2,
 };
 
@@ -50,14 +50,15 @@ describe("offer evaluation", () => {
     expect(e.riskNote).toBeNull();
     expect(e.pros.some((p) => /risco/i.test(p))).toBe(false);
   });
-  it("buy mode scores the yield instead of the running cost", () => {
-    const high = evaluate({ ...good, mode: "compra", yieldBp: 650 });
-    expect(high.parts.map((p) => p.key)).toContain("rendimento");
-    expect(high.pros.join(" ")).toMatch(/Preço por m²/);
-    expect(high.pros.join(" ")).toMatch(/Rendimento bruto estimado alto: 6,5%/);
-    const low = evaluate({ ...good, mode: "compra", yieldBp: 300 });
-    expect(low.score).toBeLessThan(high.score);
-    expect(low.cons.join(" ")).toMatch(/baixo: 3%/);
+  it("buying: condo cheaper than similar homes helps, not stated lowers the confidence", () => {
+    const buy = { ...good, mode: "compra" as const };
+    const usual = evaluate({ ...buy, condoVsMedianPct: 0 });
+    expect(usual.pros.join(" ")).toMatch(/Preço por m²/);
+    expect(usual.score).toBeLessThan(evaluate({ ...buy, condoVsMedianPct: 25 }).score);
+    const missing = evaluate({ ...buy, condoVsMedianPct: null, costComplete: false });
+    expect(missing.confidence).toBe("media");
+    expect(missing.cons.join(" ")).toMatch(/não informado/);
+    expect(missing.score).toBeLessThan(usual.score);
   });
   it("grades by thresholds", () => {
     expect([80, 79, 65, 50, 35, 34].map(gradeOf)).toEqual(["A", "B", "B", "C", "D", "E"]);
@@ -118,9 +119,9 @@ describe("score robustness (audit 2026-11)", () => {
     expect(part.points).toBe(10);
     expect(e.confidence).toBe("media");
   });
-  it("expensive condo is a point of attention and lowers the buy yield part", () => {
-    const base = evaluate({ ...good, mode: "compra", yieldBp: 500 });
-    const pricey = evaluate({ ...good, mode: "compra", yieldBp: 500, condoVsMedianPct: -40 });
+  it("expensive condo is a point of attention and lowers the grade", () => {
+    const base = evaluate({ ...good, mode: "compra", condoVsMedianPct: 0 });
+    const pricey = evaluate({ ...good, mode: "compra", condoVsMedianPct: -40 });
     expect(pricey.score).toBeLessThan(base.score);
     expect(pricey.cons.join(" ")).toMatch(/Condomínio por m² 40% acima/);
   });

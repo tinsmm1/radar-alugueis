@@ -54,7 +54,7 @@ export function SaveSearchDialog({ preset, label = "Salvar busca", variant = "de
           </DialogHeader>
           <div className="space-y-1.5">
             <Label htmlFor="search-name">Nome</Label>
-            <Input id="search-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="Ex.: 2 quartos perto do metrô" />
+            <Input id="search-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="Ex.: 3 quartos no Buritis até 650 mil" />
           </div>
           <SwitchRow id="notify-new" label="Avisar sobre imóveis novos" checked={notifyNew} onChange={setNew} />
           <SwitchRow id="notify-drop" label="Avisar sobre reduções de preço" checked={notifyDrop} onChange={setDrop} />

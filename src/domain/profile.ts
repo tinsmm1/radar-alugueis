@@ -34,7 +34,7 @@ export const WEIGHT_KEYS = ["preco", "custos", "deslocamento", "servicos", "imov
 export type WeightKey = (typeof WEIGHT_KEYS)[number];
 export const WEIGHT_LABEL: Record<WeightKey, string> = {
   preco: "Preço frente a parecidos",
-  custos: "Custos claros (aluguel) ou rendimento (compra)",
+  custos: "Condomínio e IPTU",
   deslocamento: "Tempo até o trabalho",
   servicos: "Serviços e transporte por perto",
   imovel: "Imóvel e qualidade dos dados",
@@ -51,12 +51,11 @@ export const profileSchema = z.object({
   parkingPerDayCents: z.int().min(0).max(20_000).default(0),
   /** Public transport fare per boarding (BH 2026: R$ 6,25 bus, R$ 6,00 metro). */
   transitFareCents: z.int().min(0).max(5000).default(625),
-  /** Buyer finances (all optional; used by the affordability analysis). */
+  /** Money for the cash purchase (`savingsCents`). The income fields are kept from older profiles and no longer used. */
   monthlyIncomeCents: z.int().min(0).max(100_000_000).nullable().default(null),
   savingsCents: z.int().min(0).max(10_000_000_000).nullable().default(null),
-  /** Share of income a bank usually accepts for the installment (Brazil: ~30%). */
   maxInstallmentPct: z.number().min(10).max(50).default(30),
-  /** Notify new offers that fit the profile (grade, commute limit, budget) once per property and mode. */
+  /** Notify new offers that fit the profile (grade, commute limit, budget) once per property. */
   alerts: z.boolean().default(true),
   alertGrade: z.enum(["A", "B"]).default("B"),
   /** Set when the profile is saved: commutes older than this are recomputed. */
@@ -80,9 +79,6 @@ export function parseProfile(raw: unknown): Profile {
   const partial = profileSchema.safeParse({ ...(typeof raw === "object" && raw ? raw : {}), workplaces: [] });
   return partial.success ? partial.data : DEFAULT_PROFILE;
 }
-
-/** Highest monthly rent total the household targets (income × max share), or null without income. */
-export const rentBudgetCents = (p: Profile) => (p.monthlyIncomeCents ? Math.round((p.monthlyIncomeCents * p.maxInstallmentPct) / 100) : null);
 
 /** Workplaces that can be routed (geocoded). */
 export const locatedWorkplaces = (p: Profile) => p.workplaces.filter((w): w is Workplace & { lat: number; lng: number } => w.lat != null && w.lng != null);

@@ -23,8 +23,7 @@ export function popupContent(p: MapPoint, card?: MiniCard): HTMLElement {
     root.append(img);
   }
   const body = node("div", "space-y-1 p-3");
-  body.append(node("p", "text-base font-semibold", `${brl(p.totalCents ?? p.rentCents)}/mês`));
-  if (p.totalCents != null && p.rentCents != null && p.totalCents !== p.rentCents) body.append(node("p", "text-xs text-muted-foreground", `Aluguel ${brl(p.rentCents)}`));
+  body.append(node("p", "text-base font-semibold", brl(p.priceCents)));
   if (card) {
     body.append(node("p", "line-clamp-2 font-medium", card.title));
     if (card.neighborhood) body.append(node("p", "text-xs text-muted-foreground", card.neighborhood));

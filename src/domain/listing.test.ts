@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { costPerM2, iptuPerMonth, monthlyCost } from "./cost";
 import { parseCsvRows, parseListingsCsv, CSV_TEMPLATE } from "./csv";
-import { detectFeatures, normalizeType } from "./listing";
+import { detectFeatures } from "./listing";
 import { brl, meters, parseArea, parseCount, parseMoney } from "./money";
 import { normalizeText, textSimilarity, titleCase } from "./text";
 import { parseVrsync, safeUrl } from "./vrsync";
@@ -33,7 +33,7 @@ describe("money and parsing", () => {
 
   it("formats", () => {
     expect(brl(350_000)).toBe("R$ 3.500");
-    expect(brl(null)).toBe("—");
+    expect(brl(null)).toBe("n/d");
     expect(meters(184)).toBe("180 m");
     expect(meters(1250)).toBe("1,3 km");
   });
@@ -53,13 +53,6 @@ describe("features and types", () => {
   it("ignores negations", () => {
     expect(detectFeatures("Não aceita animais. Sem elevador. Não é mobiliado")).toEqual([]);
     expect(detectFeatures("Aceita animais, mobiliado")).toEqual(["mobiliado", "aceita_animais"]);
-  });
-  it("normalizes types", () => {
-    expect(normalizeType("Cobertura duplex")).toBe("cobertura");
-    expect(normalizeType("Casa em condomínio")).toBe("casa_condominio");
-    expect(normalizeType("Studio mobiliado")).toBe("kitnet");
-    expect(normalizeType("Apto 2 qts")).toBe("apartamento");
-    expect(normalizeType("Galpão")).toBeNull();
   });
 });
 
@@ -100,21 +93,19 @@ describe("VRSync feed", () => {
   const xml = readFileSync(new URL("./__fixtures__/feed-vrsync.xml", import.meta.url), "utf8");
   const res = parseVrsync(xml);
 
-  it("keeps rentals and sales in Belo Horizonte with their purposes, and reports what was skipped", () => {
+  it("keeps only apartments for sale in Belo Horizonte and counts what was skipped", () => {
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.provider).toBe("Imobiliária Exemplo de Teste");
-    expect(res.listings.map((l) => [l.externalId, l.purposes])).toEqual([["AP-101", ["aluguel"]], ["CA-7", ["aluguel", "compra"]], ["V-1", ["compra"]]]);
-    expect(res.listings[1]).toMatchObject({ rentCents: 420_000, salePriceCents: 90_000_000 });
-    expect(res.listings[2]).toMatchObject({ rentCents: null, salePriceCents: 50_000_000 });
-    expect(res.skipped).toEqual({ "fora de Belo Horizonte": 1, "sem ListingID": 1 });
+    expect(res.listings.map((l) => [l.externalId, l.purposes, l.rentCents, l.salePriceCents])).toEqual([["AP-101", ["compra"], null, 69_000_000], ["CA-7", ["compra"], null, 90_000_000], ["V-1", ["compra"], null, 50_000_000]]);
+    expect(res.skipped).toEqual({ "fora de Belo Horizonte": 1, "sem ListingID": 1, "tipo não aceito: casa": 1, "só para aluguel": 1 });
   });
 
   it("normalizes a full listing", () => {
     if (!res.ok) throw new Error("parse failed");
     const ap = res.listings[0];
     expect(ap).toMatchObject({
-      type: "apartamento", rentCents: 350_000, condoCents: 78_050, iptuCents: 240_000, iptuPeriod: "anual", areaM2: 92, bedrooms: 3, suites: 1, bathrooms: 2, parking: 2,
+      type: "apartamento", salePriceCents: 69_000_000, condoCents: 78_050, iptuCents: 240_000, iptuPeriod: "anual", areaM2: 92, bedrooms: 3, suites: 1, bathrooms: 2, parking: 2,
       neighborhood: "Savassi", street: "Rua Pernambuco", number: "1000", postalCode: "30130151", lat: -19.9367, addressHidden: false, advertiserType: "imobiliaria",
     });
     expect(ap.photos[0]).toBe("https://example.com/fotos/ap101-1.jpg");
@@ -127,10 +118,10 @@ describe("VRSync feed", () => {
     expect(JSON.stringify(res.raws["AP-101"])).toContain("Imobiliária Exemplo de Teste");
   });
 
-  it("respects a hidden address and the Sale/Rent rental price", () => {
+  it("respects a hidden address", () => {
     if (!res.ok) throw new Error("parse failed");
     const ca = res.listings[1];
-    expect(ca).toMatchObject({ type: "casa_condominio", rentCents: 420_000, iptuPeriod: "anual", street: null, number: null, addressHidden: true });
+    expect(ca).toMatchObject({ type: "area_privativa", iptuPeriod: "anual", street: null, number: null, addressHidden: true });
     expect(ca.features).toContain("condominio_fechado");
   });
 
@@ -146,25 +137,24 @@ describe("CSV template", () => {
     expect(parseCsvRows('a;b\r\n"x;1";"he said ""oi"""\n')).toEqual([["a", "b"], ["x;1", 'he said "oi"']]);
     expect(parseCsvRows("a,b\n1,2")).toEqual([["a", "b"], ["1", "2"]]);
   });
-  it("imports sales and both-purpose rows", () => {
-    const head = "id;aluguel;preco_venda;finalidade;bairro\n";
-    const res = parseListingsCsv(head + "a;;450.000;venda;Centro\nb;2.000;380000;ambos;Prado\nc;;;venda;Prado\nd;1500;;;Sion\n");
+  it("imports sales; rent-only rows and other types are refused with the reason", () => {
+    const head = "id;tipo;aluguel;preco_venda;finalidade;bairro\n";
+    const res = parseListingsCsv(head + "a;apartamento;;450.000;venda;Centro\nb;;2.000;380000;ambos;Prado\nc;;;;venda;Prado\nd;;1500;;aluguel;Sion\ne;casa;;500000;;Sion\n");
     if (!res.ok) throw new Error(res.error);
     expect(res.listings.map((l) => [l.externalId, l.purposes, l.rentCents, l.salePriceCents])).toEqual([
       ["a", ["compra"], null, 45_000_000],
-      ["b", ["aluguel", "compra"], 200_000, 38_000_000],
-      ["d", ["aluguel"], 150_000, null],
+      ["b", ["compra"], null, 38_000_000],
     ]);
-    expect(res.errors).toEqual([{ line: 4, error: "preço de venda ausente ou inválido" }]);
+    expect(res.errors).toEqual([{ line: 4, error: "preço de venda ausente ou inválido" }, { line: 5, error: "só imóveis à venda" }, { line: 6, error: "tipo não aceito: casa" }]);
   });
 
-  it("imports rows and reports bad lines", () => {
-    const csv = `${CSV_TEMPLATE}1;https://example.com/1;Kitnet mobiliada;kitnet;1.200;300;80;mensal;;28;1;0;1;0;mobiliado|elevador;proprietario;;https://example.com/a.jpg;Rua da Bahia;100;Centro;Belo Horizonte;30160-010;;;Perto do metrô\n2;;Sem aluguel;;;;;;;;;;;;;;;;;;Centro;;;;;\n3;;Casa;casa;3000;;;;;;;;;;;;;;;;Eldorado;Contagem;;;;\n`;
+  it("imports rows of the template and reports bad lines", () => {
+    const csv = `${CSV_TEMPLATE}1;https://example.com/1;Cobertura mobiliada;cobertura;620.000;300;80;mensal;;98;3;0;1;0;mobiliado|elevador;proprietario;;https://example.com/a.jpg;Rua da Bahia;100;Centro;Belo Horizonte;30160-010;;;Perto do metrô\n2;;Sem preço;;;;;;;;;;;;;;;;;;Centro;;;;;\n3;;Apto;apartamento;300000;;;;;;;;;;;;;;;;Eldorado;Contagem;;;;\n`;
     const res = parseListingsCsv(csv);
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.listings).toHaveLength(1);
-    expect(res.listings[0]).toMatchObject({ type: "kitnet", rentCents: 120_000, condoCents: 30_000, iptuCents: 8_000, iptuPeriod: "mensal", advertiserType: "proprietario", neighborhood: "Centro", features: ["elevador", "mobiliado"] });
+    expect(res.listings[0]).toMatchObject({ type: "cobertura", salePriceCents: 62_000_000, condoCents: 30_000, iptuCents: 8_000, iptuPeriod: "mensal", advertiserType: "proprietario", neighborhood: "Centro", features: ["cobertura", "elevador", "mobiliado"] });
     expect(res.errors.map((e) => e.line)).toEqual([3, 4]);
   });
   it("requires the template header", () => {

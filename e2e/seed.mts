@@ -29,7 +29,7 @@ await db.insert(urbanFeatures).values([
 ] as never);
 await seedDemo(40);
 const [planilha] = await db.select().from(sources).where(sql`${sources.key} = 'planilha'`);
-await storeListings(planilha, [{ ...EMPTY_LISTING, externalId: "e2e-1", title: "Apartamento real de teste na Rua E2E", type: "apartamento", rentCents: 280_000, condoCents: 60_000, iptuCents: 120_000, iptuPeriod: "anual", areaM2: 80, bedrooms: 2, suites: 1, bathrooms: 2, parking: 1, features: ["elevador", "varanda"], advertiserType: "imobiliaria", neighborhood: "Bairro Teste 08", street: "Rua E2E", number: "100", city: "Belo Horizonte", lat: -19.935, lng: -43.945, url: "https://example.com/anuncio/e2e-1" }], {}, { fullSnapshot: false });
+await storeListings(planilha, [{ ...EMPTY_LISTING, externalId: "e2e-1", title: "Apartamento real de teste na Rua E2E", type: "apartamento", salePriceCents: 48_000_000, condoCents: 60_000, iptuCents: 120_000, iptuPeriod: "anual", areaM2: 80, bedrooms: 3, suites: 1, bathrooms: 2, parking: 2, features: ["elevador", "varanda"], advertiserType: "imobiliaria", neighborhood: "Sion", street: "Rua E2E", number: "100", city: "Belo Horizonte", lat: -19.935, lng: -43.945, url: "https://example.com/anuncio/e2e-1" }], {}, { fullSnapshot: false });
 await analyzePending(Date.now() + 120_000, 500);
 await refreshOpportunities();
 await closeDatabase();

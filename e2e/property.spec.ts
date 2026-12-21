@@ -1,13 +1,13 @@
 import { expect, test } from "@playwright/test";
 
-test("property page: source link, cost breakdown, history, location analysis; favourite and compare", async ({ page }) => {
-  await page.goto("/?fontes=planilha");
+test("property page: source link, purchase total, history, location analysis; favourite and compare", async ({ page }) => {
+  await page.goto("/buscar?fontes=planilha");
   await page.locator("article", { hasText: "Apartamento real de teste" }).getByRole("link").first().click();
   await expect(page).toHaveURL(/\/imovel\/\d+/);
   await expect(page.getByRole("heading", { name: /Apartamento real de teste/ })).toBeVisible();
   // Source and original link (criterion 5).
   await expect(page.locator('a[href="https://example.com/anuncio/e2e-1"]').first()).toBeVisible();
-  await expect(page.getByText("Custo mensal total conhecido")).toBeVisible();
+  await expect(page.getByText("Total à vista (estimativa)")).toBeVisible();
   await expect(page.getByText("Histórico de preços")).toBeVisible();
   // Location analysis with measured facts and sources (no invented data).
   const analysis = page.locator("#analise");

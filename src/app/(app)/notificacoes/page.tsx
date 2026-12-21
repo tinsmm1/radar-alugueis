@@ -55,14 +55,13 @@ export default async function NotificationsPage() {
               kind === "fonte_falhou"
                 ? p.error
                 : [
-                    p.mode === "compra" ? "Comprar" : "Alugar",
                     n.neighborhood,
-                    p.mode === "compra" ? n.salePriceCents != null && brl(n.salePriceCents) : (n.totalCents ?? n.rentCents) != null && `${brl(n.totalCents ?? n.rentCents)}/mês`,
+                    n.salePriceCents != null && brl(n.salePriceCents),
                     p.dropBp ? `−${pctBp(p.dropBp)}` : null,
                     kind === "preco_alvo" && p.targetCents != null ? `seu alvo: ${brl(p.targetCents)}` : null,
                     p.search ? `busca “${p.search}”` : p.favorite ? "acompanhado" : null,
                   ].filter(Boolean).join(" · ");
-            const href = kind === "fonte_falhou" ? "/admin/fontes" : n.propertyId ? `/imovel/${n.propertyId}?modo=${p.mode ?? "aluguel"}` : null;
+            const href = kind === "fonte_falhou" ? "/admin/fontes" : n.propertyId ? `/imovel/${n.propertyId}` : null;
             const body = (
               <div className="flex gap-3 px-4 py-3.5">
                 <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full", meta.className)}><Icon className="size-4" /></span>

@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { favorites, listings, possibleDuplicates, priceHistory, properties, sources } from "@/db/schema";
-import { costPerM2, monthlyCost } from "@/domain/cost";
+import { iptuPerMonth } from "@/domain/cost";
 import { groupDuplicates, type DedupCandidate } from "@/domain/dedup";
 import { dropBp } from "@/domain/lifecycle";
 import { pricePerM2 } from "@/domain/purchase";
@@ -18,9 +18,9 @@ const NORMALIZED_NEIGHBORHOOD = sql`trim(regexp_replace(lower(unaccent(coalesce(
  * Regroups the blocks (neighbourhood + bedrooms) of the touched listings into properties:
  * "mesmo" pairs share a property, "possível" pairs are recorded but not merged. Favourites of
  * merged properties (and price watches) move to the surviving one. Returns the refreshed
- * properties and those that started being offered in a mode (for "novo" notifications).
+ * properties and those that started being offered for sale (for "novo" notifications).
  */
-export async function regroup(touched: number[]): Promise<{ ids: number[]; opened: Opened[] }> {
+export async function regroup(touched: number[]): Promise<{ ids: number[]; opened: number[] }> {
   if (!touched.length) return { ids: [], opened: [] };
   const db = getDb();
   const seeds = await db.select({ neighborhood: listings.neighborhood, bedrooms: listings.bedrooms, propertyId: listings.propertyId }).from(listings).where(inArray(listings.id, touched));
@@ -72,13 +72,12 @@ export async function regroup(touched: number[]): Promise<{ ids: number[]; opene
   return { ids: [...dirty], opened };
 }
 
-export type Opened = { propertyId: number; mode: "aluguel" | "compra" };
-
 /**
- * Last two distinct values of one price column of a listing: the current value, the one before
+ * Last two distinct asking prices of a listing: the current one, the one before
  * it and when the current value first appeared (another column changing does not hide a drop).
  */
-async function lastChange(listingId: number, col: typeof priceHistory.rentCents | typeof priceHistory.salePriceCents): Promise<{ prev: number; current: number; at: Date } | null> {
+async function lastChange(listingId: number): Promise<{ prev: number; current: number; at: Date } | null> {
+  const col = priceHistory.salePriceCents;
   const rows = await getDb().select({ v: col, at: priceHistory.observedAt }).from(priceHistory).where(and(eq(priceHistory.listingId, listingId), sql`${col} is not null`)).orderBy(desc(priceHistory.observedAt), desc(priceHistory.id)).limit(60);
   let i = 1;
   while (i < rows.length && rows[i].v === rows[0].v) i++;
@@ -87,13 +86,13 @@ async function lastChange(listingId: number, col: typeof priceHistory.rentCents 
 
 /**
  * Recomputes the aggregate of each property from its listings (or deletes empty ones).
- * Returns the properties that started being offered for rent or for sale.
+ * Returns the properties that started being offered for sale.
  */
-export async function refreshProperties(ids: number[]): Promise<Opened[]> {
+export async function refreshProperties(ids: number[]): Promise<number[]> {
   const db = getDb();
-  const opened: Opened[] = [];
+  const opened: number[] = [];
   for (const id of ids) {
-    const [before] = await db.select({ forRent: properties.forRent, forSale: properties.forSale }).from(properties).where(eq(properties.id, id));
+    const [before] = await db.select({ forSale: properties.forSale }).from(properties).where(eq(properties.id, id));
     const rows = await db
       .select({ l: listings, sourceKey: sources.key })
       .from(listings)
@@ -110,28 +109,19 @@ export async function refreshProperties(ids: number[]): Promise<Opened[]> {
     const best = Math.min(...ls.map((l) => STATUS_RANK[l.status] ?? 2));
     const pool = ls.filter((l) => (STATUS_RANK[l.status] ?? 2) === best);
     const rank = (l: (typeof ls)[number]) => STATUS_RANK[l.status] ?? 2;
-    // Each mode has its own canonical listing: the cheapest offer for that deal at that deal's
-    // best status (a sale listing missed once does not take the property out of buy mode while
-    // its rent listing is still active; unavailable offers only count when nothing else is left).
-    const byRent = (a: (typeof ls)[number], b: (typeof ls)[number]) => rank(a) - rank(b) || (a.rentCents ?? Infinity) - (b.rentCents ?? Infinity) || b.lastSeenAt.getTime() - a.lastSeenAt.getTime();
-    const bySale = (a: (typeof ls)[number], b: (typeof ls)[number]) => rank(a) - rank(b) || (a.salePriceCents ?? Infinity) - (b.salePriceCents ?? Infinity) || b.lastSeenAt.getTime() - a.lastSeenAt.getTime();
+    // The canonical listing is the cheapest offer at the best status (an offer missed once still
+    // counts; unavailable ones only when nothing else is left). Rent is never read.
     const eligible = (l: (typeof ls)[number]) => rank(l) <= Math.max(best, 1);
-    const rentOffer = ls.filter((l) => eligible(l) && l.purposes.includes("aluguel") && l.rentCents != null).sort(byRent)[0] ?? null;
+    const bySale = (a: (typeof ls)[number], b: (typeof ls)[number]) => rank(a) - rank(b) || (a.salePriceCents ?? Infinity) - (b.salePriceCents ?? Infinity) || b.lastSeenAt.getTime() - a.lastSeenAt.getTime();
     const saleOffer = ls.filter((l) => eligible(l) && l.purposes.includes("compra") && l.salePriceCents != null).sort(bySale)[0] ?? null;
-    const canonical = rentOffer ?? saleOffer ?? [...pool].sort(byRent)[0];
-    const costSource = rentOffer ?? saleOffer ?? canonical;
-    const cost = monthlyCost({ rentCents: rentOffer?.rentCents ?? null, condoCents: costSource.condoCents, iptuCents: costSource.iptuCents, iptuPeriod: costSource.iptuPeriod as IptuPeriod | null, otherFeesCents: costSource.otherFeesCents });
+    const canonical = saleOffer ?? [...pool].sort(bySale)[0];
+    const iptuMonthlyCents = canonical.iptuCents == null ? null : iptuPerMonth(canonical.iptuCents, canonical.iptuPeriod as IptuPeriod | null, null);
     const pick = <K extends keyof (typeof ls)[number]>(k: K) => (canonical[k] ?? ls.find((l) => l[k] != null)?.[k] ?? null) as (typeof ls)[number][K];
     const area = pick("areaM2");
     const ids = ls.map((l) => l.id);
-    const firstOf = async (col: typeof priceHistory.rentCents | typeof priceHistory.salePriceCents) =>
-      (await db.select({ v: col }).from(priceHistory).where(and(inArray(priceHistory.listingId, ids), sql`${col} is not null`)).orderBy(asc(priceHistory.observedAt)).limit(1))[0]?.v ?? null;
-    const hist = rentOffer ? await lastChange(rentOffer.id, priceHistory.rentCents) : null;
+    const [first] = await db.select({ v: priceHistory.salePriceCents }).from(priceHistory).where(and(inArray(priceHistory.listingId, ids), sql`${priceHistory.salePriceCents} is not null`)).orderBy(asc(priceHistory.observedAt)).limit(1);
+    const hist = saleOffer ? await lastChange(saleOffer.id) : null;
     const drop = hist ? dropBp(hist.prev, hist.current) : null;
-    const saleHist = saleOffer ? await lastChange(saleOffer.id, priceHistory.salePriceCents) : null;
-    const saleDrop = saleHist ? dropBp(saleHist.prev, saleHist.current) : null;
-    const first = { rent: await firstOf(priceHistory.rentCents) };
-    const firstSale = await firstOf(priceHistory.salePriceCents);
     const [prop] = await db.select({ geoSource: properties.geoSource, lat: properties.lat, lng: properties.lng }).from(properties).where(eq(properties.id, id));
     const located = ls.find((l) => l.lat != null && l.lng != null && !l.addressHidden) ?? ls.find((l) => l.lat != null && l.lng != null);
     const location = located
@@ -146,12 +136,11 @@ export async function refreshProperties(ids: number[]): Promise<Opened[]> {
         title: pick("title"), type: pick("type"), neighborhood, neighborhoodKey: normalizeText(neighborhood) || null, street: pick("street"), number: pick("number"),
         areaM2: area, bedrooms: pick("bedrooms"), suites: pick("suites"), bathrooms: pick("bathrooms"), parking: pick("parking"), features,
         photo: ls.flatMap((l) => l.photos)[0] ?? null,
-        rentCents: cost.rentCents, condoCents: cost.condoCents, iptuMonthlyCents: cost.iptuMonthlyCents, totalCents: cost.totalKnownCents, costStatus: cost.status,
-        costPerM2Cents: costPerM2(cost.totalKnownCents, area), initialRentCents: first?.rent ?? null,
-        dropBp: drop, droppedAt: drop && hist ? hist.at : null,
-        forRent: Boolean(rentOffer), forSale: Boolean(saleOffer),
+        condoCents: canonical.condoCents, iptuMonthlyCents, forSale: Boolean(saleOffer),
         salePriceCents: saleOffer?.salePriceCents ?? null, salePriceM2Cents: pricePerM2(saleOffer?.salePriceCents ?? null, area),
-        initialSalePriceCents: firstSale, saleDropBp: saleDrop, saleDroppedAt: saleDrop && saleHist ? saleHist.at : null,
+        initialSalePriceCents: first?.v ?? null, saleDropBp: drop, saleDroppedAt: drop && hist ? hist.at : null,
+        // Rent columns stay in the table, always empty.
+        forRent: false, rentCents: null, totalCents: null, costStatus: null, costPerM2Cents: null, initialRentCents: null, dropBp: null, droppedAt: null,
         listingCount: ls.length, advertiserTypes: [...new Set(ls.map((l) => l.advertiserType).filter((x): x is string => Boolean(x)))],
         sourceKeys: [...new Set(rows.map((r) => r.sourceKey))],
         status: (Object.keys(STATUS_RANK).find((k) => STATUS_RANK[k] === best) ?? "indisponivel"),
@@ -165,8 +154,7 @@ export async function refreshProperties(ids: number[]): Promise<Opened[]> {
           : {}),
       })
       .where(eq(properties.id, id));
-    if (rentOffer && !before?.forRent && rentOffer.status === "ativo") opened.push({ propertyId: id, mode: "aluguel" });
-    if (saleOffer && !before?.forSale && saleOffer.status === "ativo") opened.push({ propertyId: id, mode: "compra" });
+    if (saleOffer && !before?.forSale && saleOffer.status === "ativo") opened.push(id);
   }
   if (ids.length) await assignRegionals(ids);
   return opened;

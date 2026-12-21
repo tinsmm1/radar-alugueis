@@ -1,6 +1,6 @@
 import { AdminNav } from "@/components/admin/admin-nav";
 
-export const metadata = { title: { default: "Administração", template: "%s · Administração · Radar Aluguéis BH" } };
+export const metadata = { title: { default: "Administração", template: "%s · Administração · Radar Apê BH" } };
 
 export default function AdminLayout({ children }: LayoutProps<"/admin">) {
   return (

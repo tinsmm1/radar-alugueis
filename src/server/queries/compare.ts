@@ -17,18 +17,11 @@ export type CompareItem = {
   neighborhood: string | null;
   regional: string | null;
   street: string | null;
-  rentCents: number | null;
   salePriceCents: number | null;
   salePriceM2Cents: number | null;
-  estRentCents: number | null;
-  grossYieldBp: number | null;
-  forRent: boolean;
   forSale: boolean;
   condoCents: number | null;
   iptuMonthlyCents: number | null;
-  totalCents: number | null;
-  costStatus: string | null;
-  costPerM2Cents: number | null;
   areaM2: number | null;
   bedrooms: number | null;
   suites: number | null;
@@ -44,7 +37,6 @@ export type CompareItem = {
   transitName: string | null;
   isDemo: boolean;
   status: string;
-  rentEvalScore: number | null;
   saleEvalScore: number | null;
 };
 
@@ -64,12 +56,12 @@ export async function compareItems(ids: number[]): Promise<CompareItem[]> {
       const transit = [metro && { ...metro, label: "metrô" }, bus && { ...bus, label: "BRT/ônibus" }].filter(Boolean).sort((a, b) => a!.distanceM - b!.distanceM)[0] ?? null;
       return {
         id: r.id, title: r.title, type: r.type, photo: r.photo, neighborhood: r.neighborhood, regional: r.regional, street: r.street,
-        rentCents: r.rentCents, salePriceCents: r.salePriceCents, salePriceM2Cents: r.salePriceM2Cents, estRentCents: r.estRentCents, grossYieldBp: r.grossYieldBp,
-        forRent: r.forRent, forSale: r.forSale, condoCents: r.condoCents, iptuMonthlyCents: r.iptuMonthlyCents, totalCents: r.totalCents, costStatus: r.costStatus,
-        costPerM2Cents: r.costPerM2Cents, areaM2: r.areaM2, bedrooms: r.bedrooms, suites: r.suites, bathrooms: r.bathrooms, parking: r.parking,
+        salePriceCents: r.salePriceCents, salePriceM2Cents: r.salePriceM2Cents,
+        forSale: r.forSale, condoCents: r.condoCents, iptuMonthlyCents: r.iptuMonthlyCents,
+        areaM2: r.areaM2, bedrooms: r.bedrooms, suites: r.suites, bathrooms: r.bathrooms, parking: r.parking,
         features: r.features, geoPrecision: r.geoPrecision, riskScore: r.riskScore, riskLevel: r.riskLevel, floodLevel: f?.flood?.insideLevel ?? null,
         landslideLevel: f?.landslide?.insideLevel ?? null, transitM: transit?.distanceM ?? null,
-        transitName: transit ? `${transit.label}${transit.name ? ` ${transit.name}` : ""}` : null, isDemo: r.isDemo, status: r.status, rentEvalScore: r.rentEvalScore, saleEvalScore: r.saleEvalScore,
+        transitName: transit ? `${transit.label}${transit.name ? ` ${transit.name}` : ""}` : null, isDemo: r.isDemo, status: r.status, saleEvalScore: r.saleEvalScore,
       };
     });
 }

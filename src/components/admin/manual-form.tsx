@@ -45,11 +45,9 @@ export function ManualForm() {
   const router = useRouter();
   const submit = (fd: FormData) =>
     start(async () => {
-      const rent = num(fd.get("rent"));
-      const purpose = (["aluguel", "compra", "ambos"] as const).find((x) => x === fd.get("purpose")) ?? "aluguel";
       const res = await addManualListing({
-        url: String(fd.get("url") ?? ""), title: String(fd.get("title") ?? ""), type: String(fd.get("type") ?? ""),
-        purpose, rent, salePrice: num(fd.get("salePrice")), condo: num(fd.get("condo")), iptu: num(fd.get("iptu")), iptuPeriod: fd.get("iptuPeriod") === "anual" ? "anual" : "mensal",
+        url: String(fd.get("url") ?? ""), title: String(fd.get("title") ?? ""), type: PROPERTY_TYPES.find((t) => t === fd.get("type")) ?? "apartamento",
+        salePrice: num(fd.get("salePrice")) ?? 0, condo: num(fd.get("condo")), iptu: num(fd.get("iptu")), iptuPeriod: fd.get("iptuPeriod") === "anual" ? "anual" : "mensal",
         area: num(fd.get("area")), bedrooms: int(fd.get("bedrooms")), suites: int(fd.get("suites")), bathrooms: int(fd.get("bathrooms")), parking: int(fd.get("parking")),
         features, advertiserType: fd.get("advertiserType") === "proprietario" ? "proprietario" : fd.get("advertiserType") === "imobiliaria" ? "imobiliaria" : null,
         street: String(fd.get("street") ?? ""), number: String(fd.get("number") ?? ""), neighborhood: String(fd.get("neighborhood") ?? ""),
@@ -69,15 +67,7 @@ export function ManualForm() {
           {PROPERTY_TYPES.map((t) => <option key={t} value={t}>{TYPE_LABEL[t]}</option>)}
         </select>
       </Field>
-      <Field id="m-purpose" label="Finalidade">
-        <select id="m-purpose" name="purpose" className={select} defaultValue="aluguel">
-          <option value="aluguel">Aluguel</option>
-          <option value="compra">Venda</option>
-          <option value="ambos">Aluguel e venda</option>
-        </select>
-      </Field>
-      <Field id="m-rent" label="Aluguel (R$/mês)"><Input id="m-rent" name="rent" inputMode="decimal" onInput={fmtMoney} placeholder="2.500" /></Field>
-      <Field id="m-sale" label="Preço de venda (R$)"><Input id="m-sale" name="salePrice" inputMode="decimal" onInput={fmtMoney} placeholder="450.000" /></Field>
+      <Field id="m-sale" label="Preço de venda (R$)"><Input id="m-sale" name="salePrice" required inputMode="decimal" onInput={fmtMoney} placeholder="450.000" /></Field>
       <Field id="m-condo" label="Condomínio (R$)"><Input id="m-condo" name="condo" inputMode="decimal" onInput={fmtMoney} placeholder="em branco = não informado" /></Field>
       <div className="grid grid-cols-[1fr_auto] gap-2">
         <Field id="m-iptu" label="IPTU (R$)"><Input id="m-iptu" name="iptu" inputMode="decimal" onInput={fmtMoney} placeholder="não informado" /></Field>
@@ -113,7 +103,7 @@ export function ManualForm() {
           Cadastrar anúncio
         </Button>
         {created != null && <Link href={`/imovel/${created}`} className="text-sm font-medium text-primary hover:underline">Abrir o imóvel cadastrado</Link>}
-        <p className="text-xs text-muted-foreground">Campos em branco ficam como “não informado” e nunca contam como zero no custo.</p>
+        <p className="text-xs text-muted-foreground">Campos em branco ficam como “não informado” e nunca contam como zero.</p>
       </div>
     </form>
   );

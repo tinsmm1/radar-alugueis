@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { brl } from "@/domain/money";
 import { addFeed, testFeed } from "@/server/actions/admin";
 
-type Preview = { provider: string | null; count: number; skipped: Record<string, number>; sample: Array<{ title: string | null; neighborhood: string | null; rentCents: number | null }> };
+type Preview = { provider: string | null; count: number; skipped: Record<string, number>; sample: Array<{ title: string | null; neighborhood: string | null; priceCents: number | null }> };
 
 /** Registers an authorized VRSync feed (with a test that parses it without storing). */
 export function FeedForm() {
@@ -30,7 +30,7 @@ export function FeedForm() {
       const res = await testFeed(url);
       if (!res.ok) return void toast.error(res.error);
       setPreview(res.data);
-      toast.success(`Feed válido: ${res.data.count} anúncios (aluguel e venda) em BH.`);
+      toast.success(`Feed válido: ${res.data.count} apartamentos à venda em BH.`);
     });
 
   const save = (e: React.FormEvent) => {
@@ -69,7 +69,7 @@ export function FeedForm() {
       {preview && (
         <div className="rounded-lg border bg-accent/40 p-3 text-sm md:col-span-2">
           <p className="font-medium">
-            {preview.provider ?? "Feed"}: {preview.count} anúncios (aluguel e venda) em Belo Horizonte
+            {preview.provider ?? "Feed"}: {preview.count} apartamentos à venda em Belo Horizonte
           </p>
           {Object.keys(preview.skipped).length > 0 && (
             <p className="text-muted-foreground">
@@ -79,7 +79,7 @@ export function FeedForm() {
           <ul className="mt-2 space-y-0.5 text-muted-foreground">
             {preview.sample.map((s, i) => (
               <li key={i} className="truncate">
-                {s.title ?? "Sem título"} · {s.neighborhood ?? "bairro não informado"} · {brl(s.rentCents)}
+                {s.title ?? "Sem título"} · {s.neighborhood ?? "bairro não informado"} · {brl(s.priceCents)}
               </li>
             ))}
           </ul>

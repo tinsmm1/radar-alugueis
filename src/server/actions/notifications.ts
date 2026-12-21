@@ -27,10 +27,10 @@ export async function testChannel(kind: "email" | "telegram") {
     try {
       if (k === "email") {
         if (!ch.email) throw new ActionError("Configure o destino e RESEND_API_KEY ou SMTP_URL na Vercel.");
-        await sendEmail(ch.email, "Teste do Radar Aluguéis BH", "<p>Os alertas do <b>Radar Aluguéis BH</b> chegarão neste e-mail.</p>", "Os alertas do Radar Aluguéis BH chegarão neste e-mail.");
+        await sendEmail(ch.email, "Teste do Radar Apê BH", "<p>Os alertas do <b>Radar Apê BH</b> chegarão neste e-mail.</p>", "Os alertas do Radar Apê BH chegarão neste e-mail.");
       } else {
         if (!ch.telegram) throw new ActionError("Configure o chat_id e TELEGRAM_BOT_TOKEN na Vercel.");
-        await sendTelegram(ch.telegram, "<b>Radar Aluguéis BH</b>\nOs alertas chegarão nesta conversa.");
+        await sendTelegram(ch.telegram, "<b>Radar Apê BH</b>\nOs alertas chegarão nesta conversa.");
       }
     } catch (err) {
       if (err instanceof ActionError) throw err;

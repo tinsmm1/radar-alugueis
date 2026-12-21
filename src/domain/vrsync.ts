@@ -1,12 +1,12 @@
 import { XMLParser } from "fast-xml-parser";
-import { detectFeatures, EMPTY_LISTING, inScope, normalizeType, normalizedListingSchema, withImpliedFeatures, type NormalizedListing, type PropertyType } from "./listing";
+import { classifyType, detectFeatures, EMPTY_LISTING, inScope, normalizedListingSchema, RENT_ONLY, withImpliedFeatures, type NormalizedListing } from "./listing";
 import { parseArea, parseCount, parseMoney } from "./money";
 import { scrubContacts, titleCase } from "./text";
 
 /**
  * VRSync: the XML feed format real-estate agencies publish for Brazilian portals
- * (ListingDataFeed > Listings > Listing). Rentals and sales ("For Rent", "For Sale", "Sale/Rent") in
- * Belo Horizonte are kept. Contact fields are never read: only the agency name.
+ * (ListingDataFeed > Listings > Listing). Only apartments for sale ("For Sale", "Sale/Rent") in
+ * Belo Horizonte are kept; the rest is counted by reason. Contact fields are never read: only the agency name.
  */
 export type FeedResult =
   | { ok: true; provider: string | null; listings: NormalizedListing[]; raws: Record<string, unknown>; skipped: Record<string, number> }
@@ -52,27 +52,6 @@ function attr(node: unknown, name: string): string | null {
   return node && typeof node === "object" ? (text((node as Record<string, unknown>)[`@${name}`]) ?? null) : null;
 }
 
-const VR_TYPES: Record<string, PropertyType> = {
-  apartment: "apartamento",
-  home: "casa",
-  sobrado: "casa",
-  "village house": "casa_condominio",
-  condo: "casa_condominio",
-  penthouse: "cobertura",
-  flat: "kitnet",
-  kitnet: "kitnet",
-  studio: "kitnet",
-  loft: "loft",
-};
-
-function vrType(raw: string | null, title: string | null): PropertyType | null {
-  // "Residential / Apartment" → "apartment"; title words refine (duplex, área privativa).
-  const key = (raw ?? "").split("/").pop()?.trim().toLowerCase() ?? "";
-  const fromTitle = normalizeType(title);
-  if (fromTitle && fromTitle !== "apartamento" && fromTitle !== "casa") return fromTitle;
-  return VR_TYPES[key] ?? fromTitle ?? normalizeType(raw);
-}
-
 function iptuPeriod(node: unknown): "mensal" | "anual" | null {
   const p = (attr(node, "period") ?? "").toLowerCase();
   if (p.startsWith("year") || p === "annual") return "anual";
@@ -105,16 +84,19 @@ export function parseVrsync(xml: string): FeedResult {
       continue;
     }
     const transaction = (text(item.TransactionType) ?? "").toLowerCase();
-    const forRent = transaction.includes("rent");
-    const forSale = transaction.includes("sale");
-    if (!forRent && !forSale) {
-      skip("sem tipo de negócio");
+    if (!transaction.includes("sale")) {
+      skip(transaction.includes("rent") ? RENT_ONLY : "sem tipo de negócio");
       continue;
     }
     const d = (item.Details ?? {}) as Record<string, unknown>;
     const loc = (item.Location ?? {}) as Record<string, unknown>;
     const title = text(item.Title);
     const description = text(d.Description);
+    const verdict = classifyType({ title, unit: text(d.PropertyType) });
+    if (!verdict.ok) {
+      skip(verdict.reason);
+      continue;
+    }
     const tags = (((d.Features as Record<string, unknown> | undefined)?.Feature as unknown[]) ?? []).map(text).filter(Boolean).join(" · ");
     const media = (((item.Media as Record<string, unknown> | undefined)?.Item as unknown[]) ?? []).filter((m) => (attr(m, "medium") ?? "image") === "image");
     media.sort((a, b) => Number(attr(b, "primary") === "true") - Number(attr(a, "primary") === "true"));
@@ -128,10 +110,8 @@ export function parseVrsync(xml: string): FeedResult {
       url: safeUrl(text(item.DetailViewUrl)),
       title: title?.slice(0, 300) ?? null,
       description: description?.slice(0, 20_000) ?? null,
-      type: vrType(text(d.PropertyType), title),
-      purposes: [...(forRent ? (["aluguel"] as const) : []), ...(forSale ? (["compra"] as const) : [])],
-      rentCents: forRent ? parseMoney(text(d.RentalPrice) ?? (!forSale ? text(d.ListPrice) : null)) || null : null,
-      salePriceCents: forSale ? parseMoney(text(d.ListPrice)) || null : null,
+      type: verdict.type,
+      salePriceCents: parseMoney(text(d.ListPrice)) || null,
       condoCents: parseMoney(text(d.PropertyAdministrationFee)),
       iptuCents: parseMoney(text(d.Iptu) ?? text(d.YearlyTax)),
       iptuPeriod: d.YearlyTax != null && d.Iptu == null ? "anual" : iptuPeriod(d.Iptu),
@@ -153,9 +133,7 @@ export function parseVrsync(xml: string): FeedResult {
       lng: hasCoords ? lng : null,
       addressHidden: display !== "all",
     };
-    // A deal without its price is useless for that mode; keep the listing only for the priced ones.
-    draft.purposes = draft.purposes.filter((m) => (m === "aluguel" ? draft.rentCents : draft.salePriceCents));
-    if (!draft.purposes.length) {
+    if (!draft.salePriceCents) {
       skip("sem preço");
       continue;
     }

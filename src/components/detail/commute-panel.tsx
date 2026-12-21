@@ -59,7 +59,7 @@ export function CommutePanel({ summary, quick, hasProfile, maxCommuteMin, housin
         <div><dt className="text-xs text-muted-foreground">Média só ida</dt><dd className="font-semibold"><Clock className="mr-1 inline size-3.5" />{summary.avgOneWayMin} min</dd></div>
         <div><dt className="text-xs text-muted-foreground">Transporte</dt><dd className="font-semibold">{brl(summary.monthlyCostCents)}/mês</dd></div>
         <div><dt className="text-xs text-muted-foreground">Valor do tempo</dt><dd className="font-semibold">{brl(summary.monthlyTimeCostCents)}/mês</dd></div>
-        <div><dt className="text-xs text-muted-foreground">Custo real de morar aqui</dt><dd className="font-semibold">{realCost == null ? "—" : `${brl(realCost)}/mês`}</dd></div>
+        <div><dt className="text-xs text-muted-foreground">Custo real de morar aqui</dt><dd className="font-semibold">{realCost == null ? "n/d" : `${brl(realCost)}/mês`}</dd></div>
       </dl>
       <p className="text-xs text-muted-foreground">Custo real = {housingLabel} + transporte + horas no trânsito × valor da sua hora. {COMMUTE_NOTE}</p>
     </div>

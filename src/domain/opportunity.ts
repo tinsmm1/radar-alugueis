@@ -20,17 +20,15 @@ export type Comparable = {
   regional: string | null;
   type: string | null;
   bedrooms: number | null;
-  /** Known monthly total per m² (cents). */
+  /** Price per m² (cents). */
   costPerM2: number | null;
 };
 
-const TYPE_GROUP: Record<string, string> = { casa: "casa", casa_condominio: "casa", kitnet: "compacto", loft: "compacto" };
-const typeGroup = (t: string | null) => TYPE_GROUP[t ?? ""] ?? "apto";
 const band = (b: number | null) => (b == null ? "?" : b >= 4 ? "4+" : String(b));
 
-/** Comparables share neighbourhood (or regional), type group and bedroom band. */
+/** Comparables share neighbourhood (or regional) and bedroom band; every type is an apartment. */
 export function comparableKeys(c: Comparable): { bairro: string; regional: string; regionalAny: string } {
-  const tail = `${typeGroup(c.type)}|${band(c.bedrooms)}`;
+  const tail = band(c.bedrooms);
   return { bairro: `b:${normalizeText(c.neighborhood)}|${tail}`, regional: `r:${normalizeText(c.regional)}|${tail}`, regionalAny: `ra:${normalizeText(c.regional)}` };
 }
 
@@ -73,7 +71,7 @@ export function belowMarket(c: Comparable, stats: ComparableStats): BelowMarket 
 /** Median of the comparables (bairro first, then regional), itself excluded; null with fewer than MIN_COMPARABLES. */
 export function comparableMedian(c: Comparable, stats: ComparableStats, exclude = true): { median: number; comparables: number; scope: "bairro" | "regional" | "regional_todos" } | null {
   const keys = comparableKeys(c);
-  // Same bairro, type and bedrooms; then same regional; finally the whole regional (any type).
+  // Same bairro and bedrooms; then same regional; finally the whole regional.
   for (const [scope, key] of [["bairro", keys.bairro], ["regional", keys.regional], ["regional_todos", keys.regionalAny]] as const) {
     const values = [...(stats.get(key) ?? [])];
     if (exclude && c.costPerM2 != null) {
@@ -85,26 +83,21 @@ export function comparableMedian(c: Comparable, stats: ComparableStats, exclude 
   return null;
 }
 
-/** Gross yield (bp) considered high for Belo Horizonte residential sales. */
-export const HIGH_YIELD_BP = 600;
-
 export type OpportunitySignal =
   | { kind: "baixa_preco"; dropBp: number; at: string }
   | ({ kind: "abaixo_mercado" } & BelowMarket)
-  | { kind: "recente"; hours: number }
-  | { kind: "alto_rendimento"; yieldBp: number };
+  | { kind: "recente"; hours: number };
 
 export const SIGNAL_LABEL: Record<OpportunitySignal["kind"], string> = {
   baixa_preco: "Preço reduzido",
   abaixo_mercado: "Abaixo dos comparáveis",
   recente: "Recém-publicado",
-  alto_rendimento: "Alto rendimento",
 };
 
 export const RECENT_HOURS = 48;
 
 /** Signals and a 0–100 score (drop %, distance below market, freshness). */
-export function opportunity(input: { dropBp: number | null; droppedAt: Date | null; firstSeenAt: Date; below: BelowMarket | null; yieldBp?: number | null }, now: Date): { signals: OpportunitySignal[]; score: number } {
+export function opportunity(input: { dropBp: number | null; droppedAt: Date | null; firstSeenAt: Date; below: BelowMarket | null }, now: Date): { signals: OpportunitySignal[]; score: number } {
   const signals: OpportunitySignal[] = [];
   let score = 0;
   if (input.dropBp && input.dropBp >= 100 && input.droppedAt && now.getTime() - input.droppedAt.getTime() <= 30 * 86_400_000) {
@@ -114,10 +107,6 @@ export function opportunity(input: { dropBp: number | null; droppedAt: Date | nu
   if (input.below) {
     signals.push({ kind: "abaixo_mercado", ...input.below });
     score += Math.min(45, input.below.pctBelow * 1.5);
-  }
-  if (input.yieldBp != null && input.yieldBp >= HIGH_YIELD_BP) {
-    signals.push({ kind: "alto_rendimento", yieldBp: input.yieldBp });
-    score += Math.min(30, (input.yieldBp - HIGH_YIELD_BP) / 20 + 10);
   }
   const hours = Math.floor((now.getTime() - input.firstSeenAt.getTime()) / 3_600_000);
   if (hours <= RECENT_HOURS) {

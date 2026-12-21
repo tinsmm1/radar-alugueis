@@ -19,13 +19,13 @@ export default async function ImportPage() {
         <details className="mt-4 text-sm">
           <summary className="cursor-pointer font-medium text-primary">Colunas do modelo</summary>
           <p className="mt-2 text-muted-foreground">
-            {CSV_COLUMNS.join(" · ")}. Obrigatórias: <b>aluguel</b> e <b>bairro</b>. <i>iptu_periodo</i>: “mensal” ou “anual”. <i>caracteristicas</i>: separadas por “|” (ex.: elevador|piscina). <i>anunciante</i>: “imobiliaria” ou “proprietario”. <i>fotos</i>: links separados por “|”. Só imóveis de Belo Horizonte são aceitos.
+            {CSV_COLUMNS.join(" · ")}. Obrigatórias: <b>preco_venda</b> e <b>bairro</b>. <i>iptu_periodo</i>: “mensal” ou “anual”. <i>caracteristicas</i>: separadas por “|” (ex.: elevador|piscina). <i>anunciante</i>: “imobiliaria” ou “proprietario”. <i>fotos</i>: links separados por “|”. Só imóveis de Belo Horizonte são aceitos.
           </p>
         </details>
       </Section>
       <Section
         title="Cadastro manual"
-        description="Encontrou um imóvel num portal ou numa placa? Cadastre os dados e o link original: ele ganha custo real, análise da localização e entra na deduplicação."
+        description="Encontrou um imóvel num portal ou numa placa? Cadastre os dados e o link original: ele ganha nota, análise da localização e entra na deduplicação."
       >
         <ManualForm />
       </Section>

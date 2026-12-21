@@ -9,7 +9,7 @@ import { appUrl, optionalEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { safeFetch } from "../http";
 import { getSettings } from "../settings";
-import { KIND_LABEL, type NotificationKind } from "./events";
+import { KIND_LABEL, notRent, type NotificationKind } from "./events";
 
 type Line = { kind: NotificationKind; title: string; detail: string; url: string | null };
 
@@ -24,7 +24,7 @@ export async function channels(): Promise<{ email: string | null; telegram: stri
 }
 
 export async function sendEmail(to: string, subject: string, html: string, text: string): Promise<void> {
-  const from = optionalEnv("EMAIL_FROM") ?? "Radar Aluguéis BH <onboarding@resend.dev>";
+  const from = optionalEnv("EMAIL_FROM") ?? "Radar Apê BH <onboarding@resend.dev>";
   const resend = optionalEnv("RESEND_API_KEY");
   if (resend) {
     const res = await safeFetch("https://api.resend.com/emails", { method: "POST", accept: "application/json", headers: { authorization: `Bearer ${resend}`, "content-type": "application/json" }, body: JSON.stringify({ from, to, subject, html, text }), timeoutMs: 15_000 });
@@ -46,23 +46,22 @@ export async function sendTelegram(chatId: string, text: string): Promise<void> 
 async function pending(column: AnyPgColumn): Promise<Array<{ id: number } & Line>> {
   const db = getDb();
   const rows = await db
-    .select({ id: notifications.id, kind: notifications.kind, payload: notifications.payload, pid: notifications.propertyId, title: properties.title, neighborhood: properties.neighborhood, total: properties.totalCents, rent: properties.rentCents, sale: properties.salePriceCents })
+    .select({ id: notifications.id, kind: notifications.kind, payload: notifications.payload, pid: notifications.propertyId, title: properties.title, neighborhood: properties.neighborhood, sale: properties.salePriceCents })
     .from(notifications)
     .leftJoin(properties, eq(properties.id, notifications.propertyId))
-    .where(and(isNull(column), sql`${notifications.createdAt} > now() - interval '3 days'`))
+    .where(and(isNull(column), notRent, sql`${notifications.createdAt} > now() - interval '3 days'`))
     .orderBy(notifications.createdAt)
     .limit(50);
   const base = appUrl();
   return rows.map((r) => {
-    const pl = (r.payload ?? {}) as { search?: string; mode?: string; dropBp?: number | null; targetCents?: number; priceCents?: number; source?: string; error?: string; score?: number; commuteMinutes?: number | null };
+    const pl = (r.payload ?? {}) as { search?: string; dropBp?: number | null; targetCents?: number; priceCents?: number; source?: string; error?: string; score?: number; commuteMinutes?: number | null };
     const kind = r.kind as NotificationKind;
     if (kind === "fonte_falhou") return { id: r.id, kind, title: `Fonte com falha: ${pl.source}`, detail: pl.error ?? "", url: `${base}/admin` };
     const where = [r.title ?? "Imóvel", r.neighborhood].filter(Boolean).join(" · ");
-    const buy = pl.mode === "compra";
-    const price = buy ? (r.sale ? `${brl(r.sale)} à venda` : null) : (r.total ?? r.rent) ? `${brl(r.total ?? r.rent)}/mês` : null;
-    const origin = pl.search ? `Busca "${pl.search}"` : kind === "carregador" ? "Carregador ou preparo informado no anúncio" : kind === "perfil" ? `Nota ${pl.score ?? "—"}/100${pl.commuteMinutes != null ? ` · ${pl.commuteMinutes} min do trabalho` : ""}` : kind === "preco_alvo" ? `Alvo de ${brl(pl.targetCents ?? null)}${buy ? "" : "/mês"}` : "Imóvel acompanhado";
-    const detail = [buy ? "Comprar" : "Alugar", origin, price, pl.dropBp ? `−${pctBp(pl.dropBp)}` : null].filter(Boolean).join(" · ");
-    return { id: r.id, kind, title: `${KIND_LABEL[kind]}: ${where}`, detail, url: `${base}/imovel/${r.pid}${buy ? "?modo=compra" : "?modo=aluguel"}` };
+    const price = r.sale ? brl(r.sale) : null;
+    const origin = pl.search ? `Busca "${pl.search}"` : kind === "carregador" ? "Carregador ou preparo informado no anúncio" : kind === "perfil" ? `Nota ${pl.score ?? "?"}/100${pl.commuteMinutes != null ? ` · ${pl.commuteMinutes} min do trabalho` : ""}` : kind === "preco_alvo" ? `Alvo de ${brl(pl.targetCents ?? null)}` : "Imóvel acompanhado";
+    const detail = [origin, price, pl.dropBp ? `−${pctBp(pl.dropBp)}` : null].filter(Boolean).join(" · ");
+    return { id: r.id, kind, title: `${KIND_LABEL[kind]}: ${where}`, detail, url: `${base}/imovel/${r.pid}` };
   });
 }
 
@@ -93,9 +92,9 @@ export async function deliverPending(): Promise<{ email: number; telegram: numbe
     const items = await pending(notifications.emailedAt);
     if (items.length) {
       try {
-        const html = `<div style="font-family:system-ui,sans-serif;max-width:560px"><h2 style="color:#1d4ed8">Radar Aluguéis BH</h2>${items.map((i) => `<p style="margin:0 0 14px"><b>${esc(i.title)}</b><br><span style="color:#555">${esc(i.detail)}</span>${i.url ? `<br><a href="${esc(i.url)}">Ver no Radar</a>` : ""}</p>`).join("")}</div>`;
+        const html = `<div style="font-family:system-ui,sans-serif;max-width:560px"><h2 style="color:#0b7a5b">Radar Apê BH</h2>${items.map((i) => `<p style="margin:0 0 14px"><b>${esc(i.title)}</b><br><span style="color:#555">${esc(i.detail)}</span>${i.url ? `<br><a href="${esc(i.url)}">Ver no Radar</a>` : ""}</p>`).join("")}</div>`;
         const text = items.map((i) => `${i.title}\n${i.detail}\n${i.url ?? ""}`).join("\n\n");
-        await sendEmail(ch.email, items.length === 1 ? items[0].title : `${items.length} novidades no Radar Aluguéis BH`, html, text);
+        await sendEmail(ch.email, items.length === 1 ? items[0].title : `${items.length} novidades no Radar Apê BH`, html, text);
         await db.update(notifications).set({ emailedAt: new Date() }).where(inArray(notifications.id, items.map((i) => i.id)));
         out.email = items.length;
       } catch (err) {

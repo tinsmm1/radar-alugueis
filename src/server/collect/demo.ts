@@ -49,9 +49,9 @@ export async function seedDemo(count = 260): Promise<number> {
   // Day 7: some prices drop, one listing disappears; source B announces some of the same homes.
   const second = first
     .filter((_, i) => i !== 3)
-    .map((l, i) => (i % 9 === 0 ? { ...l, rentCents: l.rentCents && Math.round((l.rentCents * 0.9) / 5000) * 5000, salePriceCents: l.salePriceCents && Math.round((l.salePriceCents * 0.93) / 500_000) * 500_000 } : l));
+    .map((l, i) => (i % 9 === 0 ? { ...l, salePriceCents: l.salePriceCents && Math.round((l.salePriceCents * 0.93) / 500_000) * 500_000 } : l));
   await storeListings(a, second, {}, { fullSnapshot: true, now: new Date(now - 3 * day) });
-  await storeListings(b, first.filter((_, i) => i % 11 === 0).map((l) => demoDuplicate(l, -5_000)), {}, { fullSnapshot: true, now: new Date(now - 3 * day) });
+  await storeListings(b, first.filter((_, i) => i % 11 === 0).map((l) => demoDuplicate(l, -500_000)), {}, { fullSnapshot: true, now: new Date(now - 3 * day) });
   // Today: new listings appear.
   await storeListings(a, [...second, ...base.slice(count - 12)], {}, { fullSnapshot: true, now: new Date(now - 2 * 3_600_000) });
   await refreshOpportunities();

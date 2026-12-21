@@ -1,13 +1,13 @@
-import { detectFeatures, EMPTY_LISTING, FEATURES, inScope, normalizeType, normalizedListingSchema, withImpliedFeatures, type Feature, type NormalizedListing } from "./listing";
+import { classifyType, detectFeatures, EMPTY_LISTING, FEATURES, inScope, normalizedListingSchema, withImpliedFeatures, type Feature, type NormalizedListing } from "./listing";
 import { parseArea, parseCount, parseMoney } from "./money";
 import { normalizeText, titleCase } from "./text";
 import { safeUrl } from "./vrsync";
 
-/** Columns of the spreadsheet template (header names are matched without accents/case). */
+/** Columns of the spreadsheet template (header names are matched without accents/case; others are ignored). */
 export const CSV_COLUMNS = [
-  "id", "link", "titulo", "tipo", "aluguel", "condominio", "iptu", "iptu_periodo", "outras_taxas", "area_m2", "quartos", "suites",
+  "id", "link", "titulo", "tipo", "preco_venda", "condominio", "iptu", "iptu_periodo", "outras_taxas", "area_m2", "quartos", "suites",
   "banheiros", "vagas", "caracteristicas", "anunciante", "anunciante_nome", "fotos", "rua", "numero", "bairro", "cidade", "cep",
-  "latitude", "longitude", "descricao", "finalidade", "preco_venda",
+  "latitude", "longitude", "descricao",
 ] as const;
 
 export const CSV_TEMPLATE = `${CSV_COLUMNS.join(";")}\n`;
@@ -63,7 +63,7 @@ export function parseListingsCsv(input: string): CsvResult {
   if (rows.length < 2) return { ok: false, error: "A planilha está vazia ou só tem o cabeçalho." };
   const header = rows[0].map((h) => normalizeText(h).replace(/ /g, "_"));
   const col = (name: string) => header.indexOf(name);
-  if ((col("aluguel") < 0 && col("preco_venda") < 0) || col("bairro") < 0) return { ok: false, error: "Cabeçalho inválido: use o modelo (precisa da coluna bairro e de aluguel ou preco_venda)." };
+  if (col("preco_venda") < 0 || col("bairro") < 0) return { ok: false, error: "Cabeçalho inválido: use o modelo (precisa das colunas bairro e preco_venda)." };
   const errors: Array<{ line: number; error: string }> = [];
   const out = new Map<string, NormalizedListing>();
   rows.slice(1).forEach((r, i) => {
@@ -76,14 +76,15 @@ export function parseListingsCsv(input: string): CsvResult {
     const lat = Number(get("latitude").replace(",", "."));
     const lng = Number(get("longitude").replace(",", "."));
     const hasCoords = get("latitude") !== "" && Number.isFinite(lat) && Number.isFinite(lng) && lat !== 0;
+    const verdict = classifyType({ title, unit: get("tipo") });
+    if (!verdict.ok) return errors.push({ line, error: verdict.reason });
     const draft: NormalizedListing = {
       ...EMPTY_LISTING,
       externalId: (get("id") || `linha-${line}`).slice(0, 200),
       url: safeUrl(get("link") || null),
       title: title.slice(0, 300) || null,
       description: description.slice(0, 20_000) || null,
-      type: normalizeType(get("tipo"), title),
-      rentCents: parseMoney(get("aluguel")) || null,
+      type: verdict.type,
       salePriceCents: parseMoney(get("preco_venda")) || null,
       condoCents: parseMoney(get("condominio")),
       iptuCents: parseMoney(get("iptu")),
@@ -110,16 +111,9 @@ export function parseListingsCsv(input: string): CsvResult {
       lat: hasCoords ? lat : null,
       lng: hasCoords ? lng : null,
     };
-    // "finalidade": aluguel, venda/compra or ambos; without it, whichever price is filled decides.
-    const purpose = normalizeText(get("finalidade"));
-    const wantsRent = purpose ? /alug|ambos|locac/.test(purpose) : Boolean(draft.rentCents);
-    const wantsSale = purpose ? /vend|compr|ambos/.test(purpose) : Boolean(draft.salePriceCents);
-    if (wantsRent && !draft.rentCents) return errors.push({ line, error: "aluguel ausente ou inválido" });
-    if (wantsSale && !draft.salePriceCents) return errors.push({ line, error: "preço de venda ausente ou inválido" });
-    if (!wantsRent && !wantsSale) return errors.push({ line, error: "informe o aluguel ou o preço de venda" });
-    draft.purposes = [...(wantsRent ? (["aluguel"] as const) : []), ...(wantsSale ? (["compra"] as const) : [])];
-    if (!wantsRent) draft.rentCents = null;
-    if (!wantsSale) draft.salePriceCents = null;
+    // Old spreadsheets have a "finalidade" column: rows only for rent are refused.
+    if (/^(aluguel|alugar|locacao)$/.test(normalizeText(get("finalidade")))) return errors.push({ line, error: "só imóveis à venda" });
+    if (!draft.salePriceCents) return errors.push({ line, error: "preço de venda ausente ou inválido" });
     if (!draft.neighborhood && !draft.street && !hasCoords) return errors.push({ line, error: "informe pelo menos o bairro" });
     if (!inScope(draft)) return errors.push({ line, error: "fora de Belo Horizonte" });
     const valid = normalizedListingSchema.safeParse(withImpliedFeatures(draft));

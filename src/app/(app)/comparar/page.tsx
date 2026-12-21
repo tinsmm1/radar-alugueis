@@ -3,9 +3,9 @@ import { Columns3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ClearCompare, CompareSync } from "@/components/compare/compare-sync";
 import { CompareTable } from "@/components/compare/compare-table";
+import { SEARCH_PATH } from "@/domain/filters";
 import { compareItems, COMPARE_LIMIT } from "@/server/queries/compare";
 import { requireAuth } from "@/auth/session";
-import { currentMode } from "@/server/mode";
 
 export const metadata = { title: "Comparar imóveis" };
 
@@ -14,7 +14,6 @@ export default async function ComparePage({ searchParams }: PageProps<"/comparar
   await requireAuth();
   const sp = await searchParams;
   const raw = sp.ids;
-  const mode = await currentMode(sp.modo);
   const urlIds = String(Array.isArray(raw) ? raw[0] : (raw ?? ""))
     .split(",")
     .map(Number)
@@ -37,14 +36,14 @@ export default async function ComparePage({ searchParams }: PageProps<"/comparar
           <h2 className="font-semibold">Nenhum imóvel no comparador</h2>
           <p className="max-w-md text-sm text-muted-foreground">Na busca ou na página de um imóvel, toque no botão de comparar para incluí-lo aqui.</p>
           <Button asChild>
-            <Link href="/">Ir para a busca</Link>
+            <Link href={SEARCH_PATH}>Ir para a busca</Link>
           </Button>
         </div>
       ) : (
         <>
-          <CompareTable items={items} mode={mode} />
+          <CompareTable items={items} />
           {items.length === 1 && <p className="text-sm text-muted-foreground">Adicione mais um imóvel para ver os destaques de cada linha.</p>}
-          <p className="text-xs text-muted-foreground">Custos parciais não contam valores ausentes como zero. Riscos vêm da análise da localização de cada imóvel e não substituem avaliação técnica.</p>
+          <p className="text-xs text-muted-foreground">Valores não informados não contam como zero. Riscos vêm da análise da localização de cada imóvel e não substituem avaliação técnica.</p>
         </>
       )}
     </div>

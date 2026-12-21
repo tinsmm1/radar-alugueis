@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCompare } from "@/lib/compare";
@@ -13,7 +13,6 @@ export function CompareSync({ urlIds }: { urlIds: number[] }) {
   const { ids, set } = useCompare();
   const router = useRouter();
   const pathname = usePathname();
-  const modo = useSearchParams().get("modo");
   const adopted = useRef(false);
   const url = urlIds.join(",");
   const local = ids.join(",");
@@ -26,12 +25,9 @@ export function CompareSync({ urlIds }: { urlIds: number[] }) {
       }
     }
     if (local !== url) {
-      const q = new URLSearchParams();
-      if (local) q.set("ids", local);
-      if (modo) q.set("modo", modo);
-      router.replace(q.size ? `${pathname}?${q}` : pathname, { scroll: false });
+      router.replace(local ? `${pathname}?ids=${encodeURIComponent(local)}` : pathname, { scroll: false });
     }
-  }, [local, url, urlIds, set, router, pathname, modo]);
+  }, [local, url, urlIds, set, router, pathname]);
   return null;
 }
 
