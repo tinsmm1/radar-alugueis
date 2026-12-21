@@ -43,7 +43,7 @@ export const WEIGHT_LABEL: Record<WeightKey, string> = {
   deslocamento: "Tempo até o trabalho",
 };
 /** Owner's priorities: location and size dominate; every bairro of the region is close to work. */
-export const DEFAULT_WEIGHTS: Record<WeightKey, number> = { localizacao: 40, tamanho: 20, preco: 18, quartos: 8, imovel: 7, custos: 2, deslocamento: 5 };
+export const DEFAULT_WEIGHTS: Record<WeightKey, number> = { localizacao: 40, tamanho: 20, preco: 17, quartos: 10, imovel: 6, custos: 2, deslocamento: 5 };
 const weight = (k: WeightKey) => z.int().min(0).max(100).default(DEFAULT_WEIGHTS[k]);
 
 export const profileSchema = z.object({

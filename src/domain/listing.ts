@@ -146,7 +146,7 @@ export const normalizedListingSchema = z.object({
   bathrooms: z.int().min(0).max(50).nullable(),
   parking: z.int().min(0).max(50).nullable(),
   /** 0 = ground floor; null = not stated. */
-  floor: z.int().min(0).max(60).nullable(),
+  floor: z.int().min(0).max(100).nullable(),
   features: z.array(z.enum(FEATURES)),
   advertiserType: z.enum(["imobiliaria", "proprietario"]).nullable(),
   advertiserName: z.string().max(200).nullable(),

@@ -1,6 +1,5 @@
 "use server";
 import { randomUUID } from "node:crypto";
-import { after } from "next/server";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
@@ -8,30 +7,12 @@ import { areas, places, properties, settings } from "@/db/schema";
 import { parseCoordinatePair, RMBH_BBOX } from "@/domain/geo";
 import { GYM_TIER, GYM_TIERS } from "@/domain/gyms";
 import { PLACE_KINDS, type PlacesSummary } from "@/domain/places";
-import { logger } from "@/lib/logger";
-import { refreshOpportunities } from "../collect/opportunities";
 import { geocodePlace } from "../geo/geocode";
-import { clearLayerCache } from "../map-layers";
-import { analysePoint, refreshPlaces } from "../places/refresh";
+import { recomputeLater } from "../places/recompute";
+import { analysePoint } from "../places/refresh";
 import { VILA, VILA_IGNORED } from "../places/seed";
 import { loadProfile } from "../profile";
-import { withRunLock } from "../run-lock";
 import { ActionError, parse, runAction } from "./run-action";
-
-/** Distances and grades follow the edit in the background; what does not fit continues in the next run. */
-function recomputeLater() {
-  clearLayerCache();
-  after(async () => {
-    try {
-      await withRunLock("collect", async () => {
-        await refreshPlaces(Date.now() + 45_000);
-        await refreshOpportunities();
-      });
-    } catch (err) {
-      logger.warn({ msg: (err as Error).message.slice(0, 200) }, "places recompute failed");
-    }
-  });
-}
 
 type Located = { lat: number; lng: number; label: string; typed: boolean; approximate: boolean; street: string | null };
 

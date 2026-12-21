@@ -85,6 +85,8 @@ export const filterSchema = z.object({
   vilaMin: z.int().min(50).max(5000).optional(),
   naRegiao: z.boolean().default(false),
   semBarulho: z.boolean().default(false),
+  /** 2-bedroom homes without a compensation (src/domain/two-bedrooms.ts) go to the end of the list; nothing is hidden. */
+  quartosCompensam: z.boolean().default(false),
   semInundacao: z.boolean().default(false),
   oportunidades: z.boolean().default(false),
   /** EV charging stated in the listing (installed charger or prepared infrastructure). */
@@ -103,7 +105,7 @@ const NUMBERS = [
   "quartosMin", "quartosMax", "suitesMin", "banheirosMin", "vagasMin", "recentesDias", "atualizadosDias", "raioKm",
   "precoMin", "precoMax", "precoM2Max", "rendimentoMin", "deslocamentoMax", "academiaMax", "vilaMin",
 ] as const;
-const FLAGS = ["naRegiao", "semBarulho", "reducao", "custoCompleto", "semInundacao", "oportunidades", "carregador", "incluirIndisponiveis", "favoritos"] as const;
+const FLAGS = ["naRegiao", "semBarulho", "quartosCompensam", "reducao", "custoCompleto", "semInundacao", "oportunidades", "carregador", "incluirIndisponiveis", "favoritos"] as const;
 const STRINGS = ["modo", "q", "perto", "pertoNome", "bbox", "anunciante", "localizacao", "riscoMax", "notaMin", "localMin", "ordem"] as const;
 
 type Params = { get(name: string): string | null; getAll(name: string): string[] };
@@ -200,6 +202,7 @@ export function describeFilter(f: Filter): string {
     f.localMin && `localização ${f.localMin}${f.localMin === "excelente" ? "" : " ou melhor"}`,
     f.vilaMin != null && `a ${f.vilaMin.toLocaleString("pt-BR")} m ou mais de vilas e favelas`,
     f.semBarulho && "sem barulho alto",
+    f.quartosCompensam && "2 quartos só se compensar",
     f.semInundacao && "fora de suscetibilidade a inundação",
     f.oportunidades && "oportunidades",
     f.carregador && "carregador de carro elétrico",

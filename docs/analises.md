@@ -61,7 +61,7 @@ Proteções da nota (auditoria de nov/2026):
 - **Imóvel sem localização** quando você tem locais cadastrados: o deslocamento conta como neutro (metade da parte) e a confiança cai, para a nota continuar comparável com os outros imóveis.
 - **O que mais pesou.** Cada nota mostra as partes que mais puxaram para cima e para baixo.
 
-Na compra, a nota usa os pesos do perfil (padrão: localização 40, tamanho 20, preço 18, quartos 8, estado do imóvel 7, deslocamento 5, custos 2). O **risco geográfico** (inundação, deslizamento, enxurrada) aparece sempre ao lado da nota e **nunca** entra nela. Dado que falta conta como neutro e reduz a confiança.
+Na compra, a nota usa os pesos do perfil (padrão: localização 40, tamanho 20, preço 17, quartos 10, estado do imóvel 6, deslocamento 5, custos 2). O **risco geográfico** (inundação, deslizamento, enxurrada) aparece sempre ao lado da nota e **nunca** entra nela. Dado que falta conta como neutro e reduz a confiança.
 
 ## 4. Plano de proposta (negociação)
 
@@ -126,7 +126,7 @@ Prioridade do dono. O Radar procura no título, na descrição e nas tags do an�
 
 ## Localização a pé e entorno (compra)
 
-A nota de localização vai de 0 a 100: academia 35, entorno 35, supermercado 10, drogaria 8, shopping ou segunda academia 6, barulho 3 e ponto de ônibus 3. Ela responde por cerca de 40% da nota de compra; o tamanho, por 20%, e os quartos, por 8% (3 ou mais é um diferencial). Com menos de 2 vagas a nota não passa de C.
+A nota de localização vai de 0 a 100: academia 35, entorno 35, supermercado 10, drogaria 8, shopping ou segunda academia 6, barulho 3 e ponto de ônibus 3. Ela responde por cerca de 40% da nota de compra; o tamanho, por 20%, e os quartos, por 10%. O ideal são 3 quartos ou mais; com 2, a nota só passa de C se houver compensação (pelo menos 10% mais barato que os parecidos, localização excelente, novo ou reformado). Com menos de 2 vagas a nota também não passa de C.
 
 - **A pé:** pontos cheios até 600 m pelas ruas, caindo a zero (academia em 1.500 m, mercado e drogaria em 1.200 m). Sem o serviço de rotas, vale a linha reta mais 30%, mostrada como "cerca de".
 - **Academias:** rede conta inteira, rede local 75%, independente 60%. Dá para mudar o peso de cada uma em Administração → Locais.

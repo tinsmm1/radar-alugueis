@@ -13,6 +13,7 @@ import { facets, searchProperties } from "@/server/search";
 import { requireAuth } from "@/auth/session";
 import { redirect } from "next/navigation";
 import { currentMode } from "@/server/mode";
+import { HuntSummary } from "@/components/tracking/hunt-summary";
 
 export const metadata = { title: "Buscar imóveis" };
 
@@ -72,6 +73,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/">) {
               </p>
             </div>
           )}
+          <HuntSummary className={params.get("vista") === "mapa" ? "max-md:hidden" : undefined} />
           <SearchBox bairros={fac.bairros} regionais={fac.regionais} />
           <StatsBar stats={stats} update={update} mode={filter.modo} className={params.get("vista") === "mapa" ? "max-md:hidden" : undefined} />
           <Toolbar total={stats.total} facets={fac} />

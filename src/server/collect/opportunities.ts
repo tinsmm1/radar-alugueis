@@ -30,8 +30,9 @@ const recent = (bp: number | null, at: Date | null, now: Date) => (bp && at && n
 
 /** Median asking price of 2-bedroom homes of the same type in the bairro, else in the regional. */
 function twoBedMedian(r: Row, priceStats: ReturnType<typeof buildStats>): number | null {
-  if (r.bedrooms == null || r.bedrooms < 3) return null;
-  const med = comparableMedian({ ...base(r), bedrooms: 2, costPerM2: null }, priceStats, false);
+  if (r.bedrooms == null || r.bedrooms < 2) return null;
+  // A 2-bedroom home is not compared with itself.
+  const med = comparableMedian({ ...base(r), bedrooms: 2, costPerM2: r.bedrooms === 2 ? r.salePriceCents : null }, priceStats);
   return med && med.scope !== "regional_todos" ? med.median : null;
 }
 

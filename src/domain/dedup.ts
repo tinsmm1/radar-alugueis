@@ -23,7 +23,15 @@ export type DedupCandidate = {
   title: string | null;
   description: string | null;
   features: string[];
+  /** Identity of the ad in its portal: the same ad brought by two sources is the same property. */
+  adKey?: string | null;
 };
+
+/** ZAP listing id from its address ("zap:2928330430"), whichever source brought it. */
+export function adKeyOf(url: string | null): string | null {
+  const m = /^https?:\/\/(?:www\.)?zapimoveis\.com\.br\/imovel\/[^?#]*?(?:id-)?(\d{6,})\/?(?:[?#]|$)/i.exec(url ?? "");
+  return m ? `zap:${m[1]}` : null;
+}
 
 export type DedupVerdict = "mesmo" | "possivel" | "diferente";
 export type DedupMatch = { score: number; verdict: DedupVerdict; reasons: string[] };
@@ -78,6 +86,7 @@ const COMPATIBLE: Record<string, string[]> = {
  * text and features add evidence. Similar listings are never assumed equal below SAME.
  */
 export function compareListings(a: DedupCandidate, b: DedupCandidate): DedupMatch {
+  if (a.adKey && a.adKey === b.adKey) return { score: 1, verdict: "mesmo", reasons: ["mesmo anúncio"] };
   const reasons: string[] = [];
   const no = (why: string): DedupMatch => ({ score: 0, verdict: "diferente", reasons: [why] });
   if (a.bedrooms != null && b.bedrooms != null && a.bedrooms !== b.bedrooms) return no("quartos diferentes");

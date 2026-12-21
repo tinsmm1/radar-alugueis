@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 const STAGE_LABEL: Record<string, string> = {
   fontes: "Fontes", camadas: "Camadas", geocodificar: "Geocodificação", analisar: "Análise", locais: "Locais a pé", deslocamento: "Deslocamento", oportunidades: "Oportunidades", notificar: "Notificações", retencao: "Retenção", concluido: "Concluída",
 };
-const TRIGGER_LABEL: Record<string, string> = { github: "GitHub Actions", vercel: "Vercel Cron", manual: "Manual" };
+const TRIGGER_LABEL: Record<string, string> = { github: "GitHub Actions", vercel: "Vercel Cron", manual: "Manual", importacao: "Importação" };
 
 function statsLine(stats: unknown): string {
   const s = (stats ?? {}) as Record<string, unknown>;

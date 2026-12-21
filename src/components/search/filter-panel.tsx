@@ -10,7 +10,7 @@ import { useFilterNav } from "./use-filter-nav";
 
 export type Facets = { bairros: Facet[]; regionais: Facet[]; fontes: string[] };
 
-const SOURCE_NAME: Record<string, string> = { demo: "Demonstração A", "demo-b": "Demonstração B", planilha: "Planilhas", manual: "Cadastro manual" };
+const SOURCE_NAME: Record<string, string> = { demo: "Demonstração A", "demo-b": "Demonstração B", planilha: "Planilhas", manual: "Cadastro manual", "zap-favoritos": "Favoritos do ZAP", link: "Links adicionados" };
 
 function counts(f: Filter) {
   const n = (...v: unknown[]) => v.filter((x) => (Array.isArray(x) ? x.length > 0 : x != null && x !== false && x !== "")).length;
@@ -18,7 +18,7 @@ function counts(f: Filter) {
     fin: n(f.aluguelMin, f.aluguelMax, f.condoMin, f.condoMax, f.iptuMin, f.iptuMax, f.totalMin, f.totalMax, f.m2Max, f.custoCompleto, f.precoMin, f.precoMax, f.precoM2Max, f.rendimentoMin),
     pe: n(f.academiaMax, f.localMin, f.vilaMin, f.semBarulho, f.naRegiao),
     loc: n(f.bairros, f.regionais, f.perto, f.bbox),
-    fis: n(f.tipos, f.areaMin, f.areaMax, f.quartosMin, f.quartosMax, f.suitesMin, f.banheirosMin, f.vagasMin),
+    fis: n(f.tipos, f.areaMin, f.areaMax, f.quartosMin, f.quartosMax, f.quartosCompensam, f.suitesMin, f.banheirosMin, f.vagasMin),
     car: f.caracteristicas.length,
     add: n(f.recentesDias, f.atualizadosDias, f.reducao, f.anunciante, f.localizacao, f.riscoMax, f.notaMin, f.deslocamentoMax, f.semInundacao, f.oportunidades, f.carregador, f.favoritos, f.incluirIndisponiveis, f.fontes),
   };
@@ -96,6 +96,7 @@ export function FilterPanel({ facets, inSheet }: { facets: Facets; inSheet?: boo
             <ChoiceChips value={f.quartosMax} options={[[1, "até 1"], [2, "até 2"], [3, "até 3"]]} onChange={(v) => update({ quartosMax: v })} />
           </div>
         </Field>
+        <SwitchRow id="quartos-compensam" label="2 quartos só se compensar" hint="Os de 2 quartos que não são mais baratos, nem têm localização excelente, nem indicam reforma vão para o fim da lista." checked={f.quartosCompensam} onChange={(v) => update({ quartosCompensam: v })} />
         <Field label="Suítes">
           <MinCount value={f.suitesMin} onChange={(v) => update({ suitesMin: v })} />
         </Field>

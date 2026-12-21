@@ -142,9 +142,9 @@ test("buy mode on opportunities, neighbourhoods and compare", async ({ page }) =
   await expect(page.getByRole("columnheader", { name: /Rend\./ })).toBeVisible();
 
   const id = await openFirstForSale(page);
-  await page.goto(`/comparar?modo=compra&ids=${id}`);
-  await expect(page.getByText("Preço de venda", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("Rendimento bruto estimado", { exact: true }).first()).toBeVisible();
+  await page.goto(`/comparar?ids=${id}`);
+  await expect(page.getByRole("rowheader", { name: "Preço por m²" })).toBeVisible();
+  await expect(page.getByRole("rowheader", { name: "Custo fixo mensal" })).toBeVisible();
 });
 
 test.describe("phone", () => {

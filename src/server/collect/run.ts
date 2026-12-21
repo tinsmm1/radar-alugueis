@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { collectionRuns, layers, sourceRuns, sources } from "@/db/schema";
 import type { RiskLayerKey } from "@/domain/layers";
@@ -21,6 +21,8 @@ import { applyRetention } from "./retention";
 import { collectSource } from "./source-run";
 
 export type Trigger = "github" | "vercel" | "manual";
+/** Run opened by an import (favourites, pasted link): processes what arrived, never collects sources. */
+const IMPORT_TRIGGER = "importacao";
 export const STAGES = ["fontes", "camadas", "geocodificar", "analisar", "locais", "deslocamento", "oportunidades", "notificar", "retencao", "concluido"] as const;
 export type Stage = (typeof STAGES)[number];
 export type StepResult = { runId: number; stage: Stage; more: boolean; note: string };
@@ -37,7 +39,7 @@ async function currentRun(trigger: Trigger): Promise<{ id: number; stage: Stage;
   await db.update(collectionRuns).set({ status: "failed", error: "Execução abandonada (sem conclusão em 6 h).", finishedAt: new Date() }).where(and(eq(collectionRuns.status, "running"), lt(collectionRuns.startedAt, sql`now() - make_interval(hours => ${STALE_HOURS})`)));
   const [open] = await db.select().from(collectionRuns).where(eq(collectionRuns.status, "running")).orderBy(desc(collectionRuns.startedAt)).limit(1);
   if (open) return { id: open.id, stage: (open.stage ?? "fontes") as Stage, stats: (open.stats ?? {}) as Record<string, unknown> };
-  const [recent] = await db.select({ id: collectionRuns.id }).from(collectionRuns).where(gte(collectionRuns.startedAt, sql`now() - make_interval(hours => ${NEW_RUN_GAP_HOURS})`)).limit(1);
+  const [recent] = await db.select({ id: collectionRuns.id }).from(collectionRuns).where(and(ne(collectionRuns.trigger, IMPORT_TRIGGER), gte(collectionRuns.startedAt, sql`now() - make_interval(hours => ${NEW_RUN_GAP_HOURS})`))).limit(1);
   if (recent && trigger !== "manual") return null;
   const [row] = await db.insert(collectionRuns).values({ trigger, stage: "fontes", stats: {} }).returning();
   return { id: row.id, stage: "fontes", stats: {} };
@@ -164,4 +166,17 @@ export async function runStep(trigger: Trigger, budgetMs = 50_000): Promise<Step
     await db.update(collectionRuns).set({ stage, stats: run.stats }).where(eq(collectionRuns.id, run.id));
   }
   return { runId: run.id, stage, more: stage !== "concluido", note };
+}
+
+/**
+ * Locates, analyses and grades what an import just stored (call it under the run lock). An open
+ * run goes back to the locating stage; otherwise a run starts there, skipping the sources, so an
+ * import never spends the collection of the day.
+ */
+export async function runProcessing(budgetMs: number): Promise<StepResult | null> {
+  const db = getDb();
+  const [open] = await db.select({ id: collectionRuns.id, stage: collectionRuns.stage }).from(collectionRuns).where(eq(collectionRuns.status, "running")).orderBy(desc(collectionRuns.startedAt)).limit(1);
+  if (!open) await db.insert(collectionRuns).values({ trigger: IMPORT_TRIGGER, stage: "geocodificar", stats: {} });
+  else if (STAGES.indexOf(open.stage as Stage) > STAGES.indexOf("geocodificar")) await db.update(collectionRuns).set({ stage: "geocodificar" }).where(eq(collectionRuns.id, open.id));
+  return runStep("manual", budgetMs);
 }

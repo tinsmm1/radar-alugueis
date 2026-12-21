@@ -5,6 +5,7 @@ import { commuteFraction, commuteNotes, type CommuteSummary } from "./commute";
 import type { Negotiation } from "./negotiation";
 import type { WeightKey } from "./profile";
 import type { PlacesSummary } from "./places";
+import type { TwoBedroomCase } from "./two-bedrooms";
 import type { Condition } from "./tracking";
 import { evaluatePurchase } from "./evaluation-buy";
 import { priceReading, roundTo100 } from "./evaluation-shared";
@@ -75,6 +76,8 @@ export type Evaluation = {
   riskNote?: string | null;
   commute?: CommuteBrief | null;
   negotiation?: Negotiation | null;
+  /** Buy, 2 bedrooms only: whether something compensates (src/domain/two-bedrooms.ts). */
+  twoBedroom?: TwoBedroomCase | null;
 };
 
 export const GRADE_LABEL: Record<Grade, string> = { A: "Excelente", B: "Boa", C: "Na média", D: "Abaixo da média", E: "Fraca" };

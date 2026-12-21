@@ -17,7 +17,7 @@ const part = (over: Partial<EvalInput>, key: string) => evaluate({ ...base, ...o
 describe("purchase grade", () => {
   it("parts add up to 100 with location and size on top", () => {
     const e = evaluate({ ...base, expectCommute: true });
-    expect(e.parts.map((p) => [p.key, p.max])).toEqual([["localizacao", 40], ["tamanho", 20], ["preco", 18], ["quartos", 8], ["imovel", 7], ["custos", 2], ["deslocamento", 5]]);
+    expect(e.parts.map((p) => [p.key, p.max])).toEqual([["localizacao", 40], ["tamanho", 20], ["preco", 17], ["quartos", 10], ["imovel", 6], ["custos", 2], ["deslocamento", 5]]);
     expect(evaluate(base).parts.reduce((s, p) => s + p.max, 0)).toBe(100);
   });
   it("location outweighs price: a good street at a high price beats a bargain in a weak one", () => {
@@ -29,9 +29,30 @@ describe("purchase grade", () => {
     expect(sizeFraction(110)).toBeGreaterThan(sizeFraction(90));
     expect([130, 200].map(sizeFraction)).toEqual([1, 1]);
   });
-  it("3 bedrooms beat 2 at the same price; unknown is in between", () => {
-    const pts = (bedrooms: number | null) => part({ bedrooms }, "quartos").points;
-    expect([pts(1), pts(2), pts(null), pts(3), pts(4)]).toEqual([0, 3, 5, 8, 9]);
+  it("3 or more bedrooms take the full part; 2 depend on the compensations", () => {
+    const pts = (over: Partial<EvalInput>) => { const p = part(over, "quartos"); return p.points / p.max; };
+    expect(pts({ bedrooms: 3 })).toBe(1);
+    expect(pts({ bedrooms: 5 })).toBe(1);
+    expect(pts({ bedrooms: 1 })).toBe(0);
+    const plain = pts({ bedrooms: 2, places: places(1000, 300) });
+    const all = pts({ bedrooms: 2, priceVsMedianPct: 15, condition: "reformado" });
+    expect(plain).toBeCloseTo(0.2, 1);
+    expect(all).toBeCloseTo(0.7, 1);
+  });
+  it("2 bedrooms without a compensation stay at C and say why", () => {
+    const e = evaluate({ ...base, bedrooms: 2, areaM2: 130, priceVsMedianPct: 9, places: { ...places(300, 900), label: "boa" }, condition: null });
+    expect(e).toMatchObject({ grade: "C", score: 64, twoBedroom: { worthwhile: false } });
+    expect(e.cons.join(" ")).toMatch(/2 quartos sem compensação.*Se for reformado, marque e a nota sobe/);
+    expect(evaluate({ ...base, bedrooms: 3 }).twoBedroom).toBeNull();
+  });
+  it("a distant 2-bedroom at an average price loses to a 3-bedroom at the same price", () => {
+    const distant: Partial<EvalInput> = { places: places(1200, 400), condition: null };
+    expect(score({ ...distant, bedrooms: 2, areaM2: 80 })).toBeLessThan(score({ ...distant, bedrooms: 3, areaM2: 90 }));
+  });
+  it("a renovated 2-bedroom in an excellent location beats an average distant 3-bedroom", () => {
+    const e = evaluate({ ...base, bedrooms: 2, areaM2: 80, condition: "reformado" });
+    expect(e.pros.join(" ")).toMatch(/2 quartos que compensam: localização excelente, reformado\./);
+    expect(e.score).toBeGreaterThan(score({ bedrooms: 3, areaM2: 95, places: places(1200, 400), condition: null }));
   });
   it("says 3 quartos pelo preço de 2 only against a known median", () => {
     const pros = (salePriceCents: number, twoBedMedianCents: number | null) => evaluate({ ...base, salePriceCents, twoBedMedianCents }).pros;

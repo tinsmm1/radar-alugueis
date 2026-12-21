@@ -79,7 +79,13 @@ export function whereFor(f: Filter, opts: { ignoreBbox?: boolean; ids?: number[]
   return and(...c.filter((x): x is SQL => Boolean(x)))!;
 }
 
+/** The chosen order, after sending 2-bedroom homes without a compensation to the end when asked. */
 function orderFor(f: Filter): SQL[] {
+  const last = sql`(${p.bedrooms} = 2 and ${p.saleEval}->'twoBedroom'->>'worthwhile' = 'false') is true`;
+  return f.quartosCompensam ? [last, ...sortFor(f)] : sortFor(f);
+}
+
+function sortFor(f: Filter): SQL[] {
   const nulls = (col: SQL | AnyPgColumn, dir: "asc" | "desc" = "asc") => sql`${col} ${sql.raw(dir)} nulls last`;
   const buy = f.modo === "compra";
   const opp = buy ? p.saleOpportunityScore : p.opportunityScore;
