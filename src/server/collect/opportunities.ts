@@ -7,6 +7,9 @@ import { grossYieldBp } from "@/domain/purchase";
 import { evaluate, type EvalInput, type Evaluation } from "@/domain/evaluation";
 import { riskIndex, type LocationFacts } from "@/domain/risk";
 import type { CommuteSummary } from "@/domain/commute";
+import { detectCondition } from "@/domain/condition";
+import type { PlacesSummary } from "@/domain/places";
+import { CONDITIONS, type Condition } from "@/domain/tracking";
 import { negotiation } from "@/domain/negotiation";
 import { locatedWorkplaces, normalisedWeights, type Profile } from "@/domain/profile";
 import { loadProfile } from "../profile";
@@ -16,13 +19,22 @@ type Row = {
   forRent: boolean; forSale: boolean; rentCents: number | null; costPerM2: number | null; salePriceCents: number | null; salePriceM2: number | null;
   dropBp: number | null; droppedAt: Date | null; saleDropBp: number | null; saleDroppedAt: Date | null; firstSeenAt: Date;
   analysis: unknown; parking: number | null; features: string[]; costStatus: string | null; geoPrecision: string | null; sourceKeys: string[];
-  initialRentCents: number | null; initialSalePriceCents: number | null; commute: unknown; condoCents: number | null;
+  initialRentCents: number | null; initialSalePriceCents: number | null; commute: unknown; condoCents: number | null; iptuMonthlyCents: number | null;
+  placesSummary: unknown; ownerCondition: string | null; text: string | null;
 };
 
 const dropSince = (initial: number | null, now: number | null) => (initial && now && now < initial ? Math.round(((initial - now) / initial) * 10_000) : null);
 
 const DAY = 86_400_000;
 const recent = (bp: number | null, at: Date | null, now: Date) => (bp && at && now.getTime() - at.getTime() <= 30 * DAY ? bp : null);
+
+/** The owner's own reading wins; the listing text is the fallback. */
+function conditionOf(r: Row): Pick<EvalInput, "condition" | "conditionSource"> {
+  const own = CONDITIONS.find((c) => c === r.ownerCondition) as Condition | undefined;
+  if (own) return { condition: own, conditionSource: "dono" };
+  const stated = detectCondition(r.text);
+  return { condition: stated, conditionSource: stated ? "anuncio" : null };
+}
 
 /** Evaluation of one offer: price against its comparables plus the location and the home. */
 const condoM2 = (r: Row) => (r.condoCents != null && r.condoCents > 0 && r.areaM2 ? Math.round(r.condoCents / r.areaM2) : null);
@@ -44,7 +56,7 @@ function evaluationOf(r: Row, mode: "aluguel" | "compra", own: number | null, st
     mode, ...extra,
     priceVsMedianPct,
     commute, maxCommuteMin: profile.maxCommuteMin, expectCommute: withProfile,
-    weights: withProfile ? normalisedWeights(profile, true) : undefined,
+    ...(buy ? { weights: normalisedWeights(profile, withProfile), places: (r.placesSummary ?? null) as PlacesSummary | null, ...conditionOf(r) } : {}),
     negotiation: negotiation({
       mode, askingCents: buy ? r.salePriceCents : r.rentCents, priceVsMedianPct, sources: r.sourceKeys.length,
       daysOnMarket: Math.max(0, Math.floor((now.getTime() - r.firstSeenAt.getTime()) / DAY)),
@@ -77,7 +89,10 @@ export async function refreshOpportunities(now = new Date()): Promise<{ withSign
       salePriceCents: properties.salePriceCents, salePriceM2: properties.salePriceM2Cents, dropBp: properties.dropBp, droppedAt: properties.droppedAt,
       saleDropBp: properties.saleDropBp, saleDroppedAt: properties.saleDroppedAt, firstSeenAt: properties.firstSeenAt,
       analysis: properties.analysis, parking: properties.parking, features: properties.features, costStatus: properties.costStatus, geoPrecision: properties.geoPrecision, sourceKeys: properties.sourceKeys,
-      initialRentCents: properties.initialRentCents, initialSalePriceCents: properties.initialSalePriceCents, commute: properties.commute, condoCents: properties.condoCents,
+      initialRentCents: properties.initialRentCents, initialSalePriceCents: properties.initialSalePriceCents, commute: properties.commute, condoCents: properties.condoCents, iptuMonthlyCents: properties.iptuMonthlyCents,
+      placesSummary: properties.placesSummary,
+      ownerCondition: sql<string | null>`(select t.condition from property_tracking t where t.property_id = "properties"."id")`,
+      text: sql<string | null>`(select string_agg(concat_ws('. ', l.title, l.description), ' . ') from listings l where l.property_id = "properties"."id" and l.status <> 'indisponivel')`,
     })
     .from(properties)
     .where(sql`${properties.status} = 'ativo' and ${properties.listingCount} > 0`)) as Row[];
@@ -102,7 +117,7 @@ export async function refreshOpportunities(now = new Date()): Promise<{ withSign
       const estRent = est && r.areaM2 ? Math.round((est.median * r.areaM2) / 100) * 100 : null;
       const yieldBp = grossYieldBp(estRent, r.salePriceCents);
       const o = opportunity({ dropBp: r.saleDropBp, droppedAt: r.saleDroppedAt, firstSeenAt: r.firstSeenAt, below: belowMarket({ ...base(r), costPerM2: r.salePriceM2 }, saleStats), yieldBp }, now);
-      const ev = evaluationOf(r, "compra", r.salePriceM2, saleStats, { recentDropBp: recent(r.saleDropBp, r.saleDroppedAt, now), costComplete: null, yieldBp, condoVsMedianPct: condoVsMedian(r, condoStats) }, profile, now);
+      const ev = evaluationOf(r, "compra", r.salePriceM2, saleStats, { recentDropBp: recent(r.saleDropBp, r.saleDroppedAt, now), costComplete: r.condoCents != null && r.iptuMonthlyCents != null, yieldBp, condoVsMedianPct: condoVsMedian(r, condoStats) }, profile, now);
       sale.push({ id: r.id, score: o.score, data: o.signals.length || est ? { ...o, rentEstimate: est ? { ...est, cents: estRent } : null } : null, estRent, yieldBp, ev });
     }
   }

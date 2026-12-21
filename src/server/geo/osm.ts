@@ -25,6 +25,9 @@ export function classify(layer: string, p: Record<string, unknown>): UrbanKind |
       if (["motorway", "trunk", "primary"].includes(cls) && p.brunnel !== "tunnel") return "via_principal";
       if (cls === "rail" && (sub === "rail" || sub === "")) return "ferrovia";
       return null;
+    // Named roads with traffic: the noise estimate needs the name and the classes below "primary".
+    case "transportation_name":
+      return ["motorway", "trunk", "primary", "secondary", "tertiary"].includes(cls) && p.brunnel !== "tunnel" ? "via_nomeada" : null;
     case "aeroway":
       return ["aerodrome", "runway"].includes(cls) ? "aeroporto" : null;
     case "aerodrome_label":
@@ -53,7 +56,7 @@ export function classify(layer: string, p: Record<string, unknown>): UrbanKind |
   }
 }
 
-const USED = ["waterway", "transportation", "aeroway", "aerodrome_label", "landuse", "landcover", "park", "place", "poi"];
+const USED = ["waterway", "transportation", "transportation_name", "aeroway", "aerodrome_label", "landuse", "landcover", "park", "place", "poi"];
 
 /** Tiles covering BH at z14, in a stable order (the cursor is an index into this list). */
 export function osmTiles() {

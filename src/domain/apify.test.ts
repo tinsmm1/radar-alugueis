@@ -67,3 +67,12 @@ describe("apifyTaskId", () => {
     expect(apifyTaskId("../../etc")).toBeNull();
   });
 });
+
+describe("floor", () => {
+  const withFloor = (unitFloor: unknown, description = "Apartamento amplo") => parseApifyItems([{ ...glue, listing: { ...glue.listing, unitFloor, description } }]).listings[0].floor;
+  it("reads unitFloor, takes 0 as unknown and falls back to the text", () => {
+    expect(withFloor(8)).toBe(8);
+    expect(withFloor(0)).toBeNull();
+    expect(withFloor(0, "Apartamento no 5º andar")).toBe(5);
+  });
+});

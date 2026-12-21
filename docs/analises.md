@@ -61,7 +61,7 @@ Proteções da nota (auditoria de nov/2026):
 - **Imóvel sem localização** quando você tem locais cadastrados: o deslocamento conta como neutro (metade da parte) e a confiança cai, para a nota continuar comparável com os outros imóveis.
 - **O que mais pesou.** Cada nota mostra as partes que mais puxaram para cima e para baixo.
 
-Sem locais cadastrados, a nota usa os pesos clássicos (50/15/25/10). O **risco geográfico** (inundação, deslizamento, enxurrada) aparece sempre ao lado da nota e **nunca** entra nela. Dado que falta conta como neutro e reduz a confiança.
+Na compra, a nota usa os pesos do perfil (padrão: localização 40, tamanho 25, preço 18, estado do imóvel 7, custos 5, deslocamento 5). O **risco geográfico** (inundação, deslizamento, enxurrada) aparece sempre ao lado da nota e **nunca** entra nela. Dado que falta conta como neutro e reduz a confiança.
 
 ## 4. Plano de proposta (negociação)
 
@@ -123,3 +123,14 @@ Prioridade do dono. O Radar procura no título, na descrição e nas tags do an�
 - Quando o anúncio menciona, o imóvel ganha um selo âmbar em destaque no cartão e no topo do anúncio, aparece primeiro na ordem padrão da busca e gera um aviso (no app, por e-mail e Telegram), uma vez por imóvel e modo.
 - A busca tem o filtro "Com carregador de carro elétrico".
 - Quando o anúncio não menciona (a maioria), o anúncio mostra o caminho provável: casa com garagem costuma permitir a instalação, com avaliação de um eletricista; em apartamento depende do condomínio e da capacidade elétrica do prédio. Nunca é apresentado como garantia.
+
+## Localização a pé e entorno (compra)
+
+A nota de localização vai de 0 a 100: academia 35, entorno 35, supermercado 10, drogaria 8, shopping ou segunda academia 6, barulho 3 e ponto de ônibus 3. Ela responde por cerca de 40% da nota de compra; o tamanho, por 25%.
+
+- **A pé:** pontos cheios até 600 m pelas ruas, caindo a zero (academia em 1.500 m, mercado e drogaria em 1.200 m). Sem o serviço de rotas, vale a linha reta mais 30%, mostrada como "cerca de".
+- **Academias:** rede conta inteira, rede local 75%, independente 60%. Dá para mudar o peso de cada uma em Administração → Locais.
+- **Entorno:** distância em linha reta até o contorno de vila ou favela (PBH) que mais pesa. Áreas menores que 1 ha deixam de pesar a 250 m, de 1 a 5 ha a 450 m, maiores ou aglomerados a 700 m. É um critério pessoal do dono, não uma estatística de segurança.
+- **Barulho:** estimado pelo tipo de via no OpenStreetMap e pelo andar. Não é medição.
+- **"Excelente"** exige academia de rede, supermercado e drogaria a até 600 m e entorno com pelo menos 60 de 100.
+- Posição aproximada (só o bairro) não recebe nota de localização: conta como neutra e reduz a confiança.

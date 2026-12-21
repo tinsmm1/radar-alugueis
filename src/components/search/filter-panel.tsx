@@ -1,10 +1,11 @@
 "use client";
-import { Building2, CircleDollarSign, ListFilter, MapPinned, Sparkles, SlidersHorizontal } from "lucide-react";
+import { Building2, CircleDollarSign, Footprints, ListFilter, MapPinned, Sparkles, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { activeCount, type Filter } from "@/domain/filters";
 import { FEATURE_LABEL, FEATURES, PROPERTY_TYPES, TYPE_LABEL } from "@/domain/listing";
 import { ChoiceChips, Chip, Field, MinCount, RangeInput, Section, SwitchRow } from "./fields";
 import { BairroPicker, DistancePicker, RegionalChips, type Facet } from "./location-pickers";
+import { NearbyFilters } from "./nearby-filters";
 import { useFilterNav } from "./use-filter-nav";
 
 export type Facets = { bairros: Facet[]; regionais: Facet[]; fontes: string[] };
@@ -15,6 +16,7 @@ function counts(f: Filter) {
   const n = (...v: unknown[]) => v.filter((x) => (Array.isArray(x) ? x.length > 0 : x != null && x !== false && x !== "")).length;
   return {
     fin: n(f.aluguelMin, f.aluguelMax, f.condoMin, f.condoMax, f.iptuMin, f.iptuMax, f.totalMin, f.totalMax, f.m2Max, f.custoCompleto, f.precoMin, f.precoMax, f.precoM2Max, f.rendimentoMin),
+    pe: n(f.academiaMax, f.localMin, f.vilaMin, f.semBarulho, f.naRegiao),
     loc: n(f.bairros, f.regionais, f.perto, f.bbox),
     fis: n(f.tipos, f.areaMin, f.areaMax, f.quartosMin, f.quartosMax, f.suitesMin, f.banheirosMin, f.vagasMin),
     car: f.caracteristicas.length,
@@ -49,6 +51,10 @@ export function FilterPanel({ facets, inSheet }: { facets: Facets; inSheet?: boo
 
       <Section title="Financeiro" icon={<CircleDollarSign className="size-4" />} active={c.fin}>
         {f.modo === "compra" ? <BuyFinance /> : <RentFinance />}
+      </Section>
+
+      <Section title="A pé e entorno" icon={<Footprints className="size-4" />} active={c.pe}>
+        <NearbyFilters />
       </Section>
 
       <Section title="Localização" icon={<MapPinned className="size-4" />} active={c.loc}>

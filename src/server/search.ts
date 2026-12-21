@@ -10,6 +10,7 @@ import { escapeLike, normalizeText } from "@/domain/text";
 const p = properties;
 const reais = (v: number) => v * 100;
 const RISK_ORDER = ["baixo", "moderado", "atencao", "alto"];
+const LABELS = ["excelente", "boa", "regular"];
 const GRADE_MIN = { A: 80, B: 65, C: 50 } as const;
 
 /** Every filter field as SQL on `properties` (shared by list, map, saved searches and alerts). */
@@ -65,6 +66,12 @@ export function whereFor(f: Filter, opts: { ignoreBbox?: boolean; ids?: number[]
   if (f.semInundacao) c.push(sql`${p.analyzedAt} is not null and coalesce(${p.floodLevel}, 0) = 0`);
   if (f.notaMin) c.push(gte(buy ? p.saleEvalScore : p.rentEvalScore, GRADE_MIN[f.notaMin]));
   if (f.deslocamentoMax != null) c.push(sql`${p.commuteMinutes} <= ${f.deslocamentoMax}`);
+  if (f.academiaMax != null) c.push(lte(p.gymWalkM, f.academiaMax));
+  if (f.localMin) c.push(inArray(sql`${p.placesSummary}->>'label'`, LABELS.slice(0, LABELS.indexOf(f.localMin) + 1)));
+  if (f.vilaMin != null) c.push(sql`(${p.placesSummary}->'surroundings'->>'distanceM')::numeric >= ${f.vilaMin}`);
+  if (f.naRegiao) c.push(sql`${p.inRegion}`);
+  // Only homes estimated as noisy are hidden: an unknown noise is not a reason to drop an offer.
+  if (f.semBarulho) c.push(sql`coalesce(${p.placesSummary}->'noise'->>'level', '') <> 'alto'`);
   if (f.carregador) c.push(sql`${p.features} && array['carregador_eletrico','preparo_carregador']::text[]`);
   if (f.oportunidades) c.push(buy ? sql`${p.saleOpportunityScore} > 0` : sql`${p.opportunityScore} > 0`);
   if (f.favoritos) c.push(sql`exists (select 1 from favorites fv where fv.property_id = ${p.id})`);
@@ -89,6 +96,8 @@ function orderFor(f: Filter): SQL[] {
     case "menor_risco": return [nulls(p.riskScore), asc(p.id)];
     case "melhor_avaliacao": return [nulls(buy ? p.saleEvalScore : p.rentEvalScore, "desc"), desc(opp), asc(p.id)];
     case "menor_deslocamento": return [nulls(p.commuteMinutes), nulls(buy ? p.saleEvalScore : p.rentEvalScore, "desc"), asc(p.id)];
+    case "melhor_localizacao": return [nulls(p.locationScore, "desc"), nulls(buy ? p.saleEvalScore : p.rentEvalScore, "desc"), asc(p.id)];
+    case "academia_perto": return [nulls(p.gymWalkM), nulls(p.locationScore, "desc"), asc(p.id)];
     case "oportunidade": return [desc(opp), nulls(buy ? p.salePriceM2Cents : p.costPerM2Cents), asc(p.id)];
     // Relevance: listings that state EV charging come first (owner priority), then opportunities.
     default: return [sql`(${p.status} = 'ativo') desc`, sql`(${p.features} && array['carregador_eletrico','preparo_carregador']::text[]) desc`, desc(opp), desc(p.firstSeenAt), asc(p.id)];
@@ -105,13 +114,16 @@ export const cardColumns = {
   forRent: p.forRent, forSale: p.forSale, salePriceCents: p.salePriceCents, salePriceM2Cents: p.salePriceM2Cents, saleDropBp: p.saleDropBp, saleDroppedAt: p.saleDroppedAt,
   estRentCents: p.estRentCents, grossYieldBp: p.grossYieldBp, saleOpportunity: p.saleOpportunity, saleOpportunityScore: p.saleOpportunityScore,
   rentEvalScore: p.rentEvalScore, saleEvalScore: p.saleEvalScore,
+  locationScore: p.locationScore, gymWalkM: p.gymWalkM, inRegion: p.inRegion, floor: p.floor,
+  /** Label of the walking analysis (src/domain/places.ts), qualified for the same reason as the photos below. */
+  locationLabel: sql<string | null>`"properties"."places_summary"->>'label'`,
   /** Up to 12 photos of the listing with the most photos (card carousel). The outer column is
    *  written qualified on purpose: Drizzle renders select-list columns unqualified, and a bare
    *  "id" inside this subquery would resolve to listings.id (every card got the wrong photos). */
   photos: sql<string[] | null>`(select l.photos[1:12] from listings l where l.property_id = "properties"."id" and cardinality(l.photos) > 0 order by cardinality(l.photos) desc limit 1)`,
 };
-type CardColumn = Exclude<keyof typeof cardColumns, "photos">;
-export type PropertyCard = { [K in CardColumn]: (typeof cardColumns)[K]["_"]["data"] | null } & { id: number; features: string[]; sourceKeys: string[]; photos: string[] | null };
+type CardColumn = Exclude<keyof typeof cardColumns, "photos" | "locationLabel">;
+export type PropertyCard = { [K in CardColumn]: (typeof cardColumns)[K]["_"]["data"] | null } & { id: number; features: string[]; sourceKeys: string[]; photos: string[] | null; locationLabel: string | null };
 
 export const PAGE_SIZE = 24;
 

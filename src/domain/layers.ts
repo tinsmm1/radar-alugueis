@@ -34,7 +34,7 @@ export const TERRAIN_SOURCE = { source: "Terrain Tiles (AWS Open Data; SRTM/NASA
 
 /** Urban feature kinds extracted from OpenStreetMap. */
 export const URBAN_KINDS = [
-  "curso_dagua", "curso_dagua_canalizado", "via_principal", "ferrovia", "aeroporto", "industrial", "metro", "estacao_onibus",
+  "curso_dagua", "curso_dagua_canalizado", "via_principal", "via_nomeada", "ferrovia", "aeroporto", "industrial", "metro", "estacao_onibus",
   "hospital", "supermercado", "farmacia", "parque", "escola", "equipamento_publico",
 ] as const;
 export type UrbanKind = (typeof URBAN_KINDS)[number];
@@ -43,6 +43,7 @@ export const URBAN_LABEL: Record<UrbanKind, string> = {
   curso_dagua: "Rio ou córrego (aberto)",
   curso_dagua_canalizado: "Córrego canalizado",
   via_principal: "Avenida de grande circulação",
+  via_nomeada: "Via com nome (tráfego)",
   ferrovia: "Ferrovia",
   aeroporto: "Aeroporto",
   industrial: "Área industrial",
@@ -68,6 +69,9 @@ export const MAP_LAYERS = [
   { key: "metro", label: "Metrô e estações BRT", group: "urbano" },
   { key: "servicos", label: "Hospitais, mercados e farmácias", group: "urbano" },
   { key: "parque", label: "Parques e áreas verdes", group: "urbano" },
+  { key: "academias", label: "Academias", group: "perto" },
+  { key: "comercio", label: "Supermercados, drogarias e shoppings", group: "perto" },
+  { key: "vilas", label: "Vilas e favelas (contornos)", group: "limites" },
   { key: "regionais", label: "Regionais de BH", group: "limites" },
 ] as const;
 export type MapLayerKey = (typeof MAP_LAYERS)[number]["key"];

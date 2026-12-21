@@ -19,7 +19,7 @@ function columns(l: NormalizedListing) {
     purposes: l.purposes, salePriceCents: l.salePriceCents,
     url: l.url, title: l.title, description: l.description, type: l.type, rentCents: l.rentCents, condoCents: l.condoCents, iptuCents: l.iptuCents,
     iptuPeriod: l.iptuPeriod, otherFeesCents: l.otherFeesCents, feesNote: l.feesNote, areaM2: l.areaM2, bedrooms: l.bedrooms, suites: l.suites,
-    bathrooms: l.bathrooms, parking: l.parking, features: l.features, advertiserType: l.advertiserType, advertiserName: l.advertiserName, photos: l.photos,
+    bathrooms: l.bathrooms, parking: l.parking, floor: l.floor, features: l.features, advertiserType: l.advertiserType, advertiserName: l.advertiserName, photos: l.photos,
     street: l.street, number: l.number, neighborhood: l.neighborhood, city: l.city, postalCode: l.postalCode, lat: l.lat, lng: l.lng, addressHidden: l.addressHidden,
   };
 }

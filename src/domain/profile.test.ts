@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PROFILE, newWorkplaceId, normalisedWeights, parseProfile, rentBudgetCents, workplaceSignature } from "./profile";
+import { DEFAULT_PROFILE, DEFAULT_WEIGHTS, newWorkplaceId, normalisedWeights, parseProfile, rentBudgetCents, workplaceSignature } from "./profile";
 
 describe("profile", () => {
   it("empty or broken JSON falls back to defaults", () => {
@@ -11,6 +11,12 @@ describe("profile", () => {
     const w = normalisedWeights(DEFAULT_PROFILE, false);
     expect(w.deslocamento).toBe(0);
     expect(Math.round(Object.values(w).reduce((s, x) => s + x, 0))).toBe(100);
+  });
+  it("weights saved before location existed give way to the new defaults; new ones are kept", () => {
+    const old = parseProfile({ maxCommuteMin: 30, weights: { preco: 40, custos: 12, deslocamento: 20, servicos: 18, imovel: 10 } });
+    expect(old).toMatchObject({ maxCommuteMin: 30, weights: DEFAULT_WEIGHTS });
+    expect(old.weights.deslocamento).toBe(5);
+    expect(parseProfile({ weights: { ...DEFAULT_WEIGHTS, localizacao: 60 } }).weights.localizacao).toBe(60);
   });
   it("ids are slugs and signatures change with times", () => {
     expect(newWorkplaceId("Escritório Centro", 0.5)).toMatch(/^escritorio-centro-[a-z0-9]{4,}$/);

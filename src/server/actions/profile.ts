@@ -56,7 +56,7 @@ export async function saveProfile(input: z.input<typeof inputSchema>) {
       if (lat == null || lng == null || !nearBh(lat, lng)) throw new ActionError(`"${w.name}" ficou fora da região de Belo Horizonte. Confira o endereço ou as coordenadas.`);
       workplaces.push({ ...w, id: w.id ?? newWorkplaceId(w.name), lat, lng });
     }
-    const profile = profileSchema.parse({ ...v, workplaces, updatedAt: new Date().toISOString() });
+    const profile = profileSchema.parse({ ...v, gymTiers: old.gymTiers, workplaces, updatedAt: new Date().toISOString() });
     await getDb().update(settings).set({ profile, updatedAt: new Date() }).where(eq(settings.id, 1));
     await pruneTrips(workplaces.map((w) => w.id));
     after(async () => {

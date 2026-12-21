@@ -15,11 +15,13 @@ import { deliverPending } from "../notify/deliver";
 import { ADAPTERS } from "../sources/registry";
 import { refreshOpportunities } from "./opportunities";
 import { refreshCommutes } from "../commute/refresh";
+import { refreshPlaces } from "../places/refresh";
+import { missingNamedRoads } from "../places/around";
 import { applyRetention } from "./retention";
 import { collectSource } from "./source-run";
 
 export type Trigger = "github" | "vercel" | "manual";
-export const STAGES = ["fontes", "camadas", "geocodificar", "analisar", "deslocamento", "oportunidades", "notificar", "retencao", "concluido"] as const;
+export const STAGES = ["fontes", "camadas", "geocodificar", "analisar", "locais", "deslocamento", "oportunidades", "notificar", "retencao", "concluido"] as const;
 export type Stage = (typeof STAGES)[number];
 export type StepResult = { runId: number; stage: Stage; more: boolean; note: string };
 
@@ -49,6 +51,8 @@ async function dueLayer(): Promise<string | null> {
     const r = state.get(key);
     const age = r?.refreshedAt ? (Date.now() - r.refreshedAt.getTime()) / 86_400_000 : Infinity;
     if (!r || r.status !== "ok" || age > LAYER_TTL_DAYS[key]) return key;
+    // Loads made before the noise estimate have no named roads: reload once (at most daily).
+    if (key === "osm" && age > 1 && (await missingNamedRoads())) return key;
   }
   return null;
 }
@@ -96,6 +100,11 @@ async function work(stage: Stage, runId: number, deadline: number, stats: Record
       const r = await analyzePending(deadline);
       stats.analisados = Number(stats.analisados ?? 0) + r.analyzed;
       return { done: !r.remaining || (r.analyzed === 0 && !r.waiting), note: `${r.analyzed} analisados` };
+    }
+    case "locais": {
+      const r = await refreshPlaces(deadline);
+      stats.locais = Number(stats.locais ?? 0) + r.updated;
+      return { done: !r.remaining, note: `${r.updated} localizações medidas a pé` };
     }
     case "deslocamento": {
       const r = await refreshCommutes(deadline);

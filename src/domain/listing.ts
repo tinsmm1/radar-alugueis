@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { detectFloor } from "./floor";
 import { normalizeText, scrubContacts } from "./text";
 
 export const PROPERTY_TYPES = ["apartamento", "casa", "cobertura", "area_privativa", "loft", "kitnet", "duplex", "casa_condominio"] as const;
@@ -144,6 +145,8 @@ export const normalizedListingSchema = z.object({
   suites: z.int().min(0).max(50).nullable(),
   bathrooms: z.int().min(0).max(50).nullable(),
   parking: z.int().min(0).max(50).nullable(),
+  /** 0 = ground floor; null = not stated. */
+  floor: z.int().min(0).max(60).nullable(),
   features: z.array(z.enum(FEATURES)),
   advertiserType: z.enum(["imobiliaria", "proprietario"]).nullable(),
   advertiserName: z.string().max(200).nullable(),
@@ -163,7 +166,7 @@ export type NormalizedListing = z.infer<typeof normalizedListingSchema>;
 export const EMPTY_LISTING: Omit<NormalizedListing, "externalId"> = {
   purposes: ["aluguel"], salePriceCents: null,
   url: null, title: null, description: null, type: null, rentCents: null, condoCents: null, iptuCents: null, iptuPeriod: null,
-  otherFeesCents: null, feesNote: null, areaM2: null, bedrooms: null, suites: null, bathrooms: null, parking: null, features: [],
+  otherFeesCents: null, feesNote: null, areaM2: null, bedrooms: null, suites: null, bathrooms: null, parking: null, floor: null, features: [],
   advertiserType: null, advertiserName: null, photos: [], street: null, number: null, neighborhood: null, city: null, postalCode: null,
   lat: null, lng: null, addressHidden: false,
 };
@@ -173,12 +176,12 @@ export function inScope(l: Pick<NormalizedListing, "city">): boolean {
   return !l.city || normalizeText(l.city) === "belo horizonte";
 }
 
-/** Fills features implied by fields (suite count, cobertura type), dedupes, and strips contact data from text. */
+/** Fills the floor stated in the text and features implied by fields (suite count, cobertura type), dedupes, and strips contact data from text. */
 export function withImpliedFeatures(l: NormalizedListing): NormalizedListing {
   const set = new Set<Feature>(l.features);
   if ((l.suites ?? 0) > 0) set.add("suite");
   if (l.type === "cobertura") set.add("cobertura");
   if (l.type === "area_privativa") set.add("area_privativa");
   if (l.type === "casa_condominio") set.add("condominio_fechado");
-  return { ...l, title: l.title && scrubContacts(l.title), description: l.description && scrubContacts(l.description), features: FEATURES.filter((f) => set.has(f)) };
+  return { ...l, floor: l.floor ?? detectFloor(l.title, l.description).floor, title: l.title && scrubContacts(l.title), description: l.description && scrubContacts(l.description), features: FEATURES.filter((f) => set.has(f)) };
 }

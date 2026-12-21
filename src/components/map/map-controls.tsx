@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { LEGEND, type OverlayKey } from "./overlays";
 import { DEMO_FILL, PIN_RISK } from "./pins";
 
-const GROUPS: Array<[string, string]> = [["risco", "Riscos e água"], ["urbano", "Entorno urbano"], ["limites", "Limites"]];
+const GROUPS: Array<[string, string]> = [["perto", "A pé"], ["risco", "Riscos e água"], ["urbano", "Entorno urbano"], ["limites", "Limites"]];
 
 /** Layers popover: risk/urban overlays, bairro selection and "search this area". */
 export function LayerControl({ active, onToggle, selectBairros, onSelectBairros, bboxActive, onBbox }: { active: OverlayKey[]; onToggle: (k: OverlayKey) => void; selectBairros: boolean; onSelectBairros: (v: boolean) => void; bboxActive: boolean; onBbox: (v: boolean) => void }) {

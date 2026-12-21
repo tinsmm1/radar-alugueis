@@ -6,7 +6,7 @@ export const metadata = { title: "Execuções" };
 export const dynamic = "force-dynamic";
 
 const STAGE_LABEL: Record<string, string> = {
-  fontes: "Fontes", camadas: "Camadas", geocodificar: "Geocodificação", analisar: "Análise", deslocamento: "Deslocamento", oportunidades: "Oportunidades", notificar: "Notificações", retencao: "Retenção", concluido: "Concluída",
+  fontes: "Fontes", camadas: "Camadas", geocodificar: "Geocodificação", analisar: "Análise", locais: "Locais a pé", deslocamento: "Deslocamento", oportunidades: "Oportunidades", notificar: "Notificações", retencao: "Retenção", concluido: "Concluída",
 };
 const TRIGGER_LABEL: Record<string, string> = { github: "GitHub Actions", vercel: "Vercel Cron", manual: "Manual" };
 
@@ -15,6 +15,7 @@ function statsLine(stats: unknown): string {
   const parts = [
     s.geocodificados != null && `${s.geocodificados} localizados`,
     s.analisados != null && `${s.analisados} analisados`,
+    s.locais != null && `${s.locais} medidos a pé`,
     s.oportunidades != null && `${s.oportunidades} oportunidades`,
     s.emails ? `${s.emails} e-mails` : null,
     s.telegram ? `${s.telegram} Telegram` : null,

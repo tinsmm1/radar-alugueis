@@ -1,7 +1,7 @@
 import type { AddLayerObject, ExpressionSpecification, Map as MapLibreMap } from "maplibre-gl";
 
 /** Overlay keys the map can show: MAP_LAYERS toggles + the clickable bairro points. */
-export type OverlayKey = "sgb_inundacao" | "sgb_movimento_massa" | "sgb_enxurrada" | "importadas" | "curso_dagua" | "via_principal" | "ferrovia" | "metro" | "servicos" | "parque" | "regionais" | "bairros";
+export type OverlayKey = "sgb_inundacao" | "sgb_movimento_massa" | "sgb_enxurrada" | "importadas" | "curso_dagua" | "via_principal" | "ferrovia" | "metro" | "servicos" | "parque" | "academias" | "comercio" | "vilas" | "regionais" | "bairros";
 
 export type LegendEntry = { color: string; label: string; shape: "fill" | "line" | "dash" | "dot" };
 
@@ -53,6 +53,17 @@ export function overlayLayers(key: OverlayKey): AddLayerObject[] {
         { id: id("fill"), type: "fill", source: src, filter: isPoly, paint: { "fill-color": "#22c55e", "fill-opacity": 0.28 } },
         { id: id("pt"), type: "circle", source: src, filter: isPoint, paint: { "circle-color": "#16a34a", "circle-radius": 3.5, "circle-stroke-color": "#fff", "circle-stroke-width": 1 } },
       ];
+    case "academias":
+    case "comercio":
+      return [
+        { id: id("pt"), type: "circle", source: src, paint: { "circle-color": ["match", ["get", "kind"], "academia", "#ea580c", "supermercado", "#16a34a", "drogaria", "#9333ea", "#0891b2"], "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 3.5, 15, 7], "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } },
+        { id: id("label"), type: "symbol", source: src, minzoom: 13.5, layout: { "text-field": ["get", "name"], "text-font": TEXT_FONT, "text-size": 11, "text-offset": [0, 1.1], "text-anchor": "top", "text-optional": true }, paint: { "text-color": "#334155", "text-halo-color": "#fff", "text-halo-width": 1.5 } },
+      ];
+    case "vilas":
+      return [
+        { id: id("fill"), type: "fill", source: src, paint: { "fill-color": "#64748b", "fill-opacity": 0.18 } },
+        { id: id("line"), type: "line", source: src, paint: { "line-color": "#475569", "line-width": 1.2 } },
+      ];
     case "regionais":
       return [
         { id: id("fill"), type: "fill", source: src, paint: { "fill-color": "#2563eb", "fill-opacity": 0.02 } },
@@ -79,6 +90,9 @@ export const LEGEND: Record<OverlayKey, { title: string; note?: string; entries:
   metro: { title: "Transporte", entries: [{ color: "#2563eb", label: "Metrô", shape: "dot" }, { color: "#0891b2", label: "Estação de ônibus/BRT", shape: "dot" }] },
   servicos: { title: "Serviços", entries: [{ color: "#dc2626", label: "Hospital", shape: "dot" }, { color: "#16a34a", label: "Supermercado", shape: "dot" }, { color: "#9333ea", label: "Farmácia", shape: "dot" }] },
   parque: { title: "Áreas verdes", entries: [{ color: "#22c55e", label: "Parque", shape: "fill" }] },
+  academias: { title: "Academias", entries: [{ color: "#ea580c", label: "Academia", shape: "dot" }] },
+  comercio: { title: "Comércio a pé", entries: [{ color: "#16a34a", label: "Supermercado", shape: "dot" }, { color: "#9333ea", label: "Drogaria", shape: "dot" }, { color: "#0891b2", label: "Shopping", shape: "dot" }] },
+  vilas: { title: "Vilas e favelas", note: "Contornos da PBH", entries: [{ color: "#64748b", label: "Contorno", shape: "fill" }] },
   regionais: { title: "Regionais", note: "Clique para filtrar", entries: [{ color: "#475569", label: "Limite", shape: "dash" }] },
   bairros: { title: "Bairros", note: "Clique para filtrar", entries: [{ color: "#64748b", label: "Bairro", shape: "dot" }, { color: "#2563eb", label: "Selecionado", shape: "dot" }] },
 };

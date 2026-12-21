@@ -218,7 +218,7 @@ export default function MapView(props: MapViewProps) {
     const map = mapRef.current;
     if (!ready || !map) return;
     const wanted = new Set(overlayKey ? (overlayKey.split(",") as OverlayKey[]) : []);
-    const all: OverlayKey[] = ["sgb_inundacao", "sgb_movimento_massa", "sgb_enxurrada", "importadas", "curso_dagua", "via_principal", "ferrovia", "metro", "servicos", "parque", "regionais", "bairros"];
+    const all: OverlayKey[] = ["sgb_inundacao", "sgb_movimento_massa", "sgb_enxurrada", "importadas", "curso_dagua", "via_principal", "ferrovia", "metro", "servicos", "parque", "academias", "comercio", "vilas", "regionais", "bairros"];
     for (const key of all) if (!wanted.has(key)) removeOverlay(map, key);
     let alive = true;
     for (const key of wanted) {

@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { EvChargerBadge, GradeBadge, CostStatusBadge, DemoBadge, DropBadge, OpportunityBadges, PrecisionBadge, RiskBadge, SourceBadges } from "./badges";
 import { CardPhotos } from "./card-photos";
 import { CompareButton } from "./compare-button";
+import { LocationBadge } from "./location-badge";
 import { FavoriteButton } from "./favorite-button";
 
 export function relativeTime(d: Date | string | null): string {
@@ -93,6 +94,7 @@ export function PropertyCardView({ p, favorite, selected, compact, mode: wanted 
         <div className="flex flex-wrap items-center gap-1">
           <EvChargerBadge features={p.features} />
           <GradeBadge score={buy ? p.saleEvalScore : p.rentEvalScore} />
+          <LocationBadge label={p.locationLabel} score={p.locationScore} gymWalkM={p.gymWalkM} />
           <RiskBadge level={p.riskLevel} score={p.riskScore} />
           {!buy && <CostStatusBadge status={p.costStatus} />}
           <OpportunityBadges data={buy ? p.saleOpportunity : p.opportunity} max={compact ? 1 : 2} />

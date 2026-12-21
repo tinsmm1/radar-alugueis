@@ -50,15 +50,6 @@ describe("offer evaluation", () => {
     expect(e.riskNote).toBeNull();
     expect(e.pros.some((p) => /risco/i.test(p))).toBe(false);
   });
-  it("buy mode scores the yield instead of the running cost", () => {
-    const high = evaluate({ ...good, mode: "compra", yieldBp: 650 });
-    expect(high.parts.map((p) => p.key)).toContain("rendimento");
-    expect(high.pros.join(" ")).toMatch(/Preço por m²/);
-    expect(high.pros.join(" ")).toMatch(/Rendimento bruto estimado alto: 6,5%/);
-    const low = evaluate({ ...good, mode: "compra", yieldBp: 300 });
-    expect(low.score).toBeLessThan(high.score);
-    expect(low.cons.join(" ")).toMatch(/baixo: 3%/);
-  });
   it("grades by thresholds", () => {
     expect([80, 79, 65, 50, 35, 34].map(gradeOf)).toEqual(["A", "B", "B", "C", "D", "E"]);
   });
@@ -89,10 +80,6 @@ describe("evaluation with the owner's profile", () => {
     expect(near.score).toBeGreaterThan(far.score);
     expect(near.commute?.avgOneWayMin).toBe(12);
   });
-  it("custom weights are respected", () => {
-    const e = evaluate({ ...good, commute: commute(30), weights: { preco: 20, custos: 10, deslocamento: 50, servicos: 10, imovel: 10 } });
-    expect(e.parts.find((p) => p.key === "deslocamento")!.max).toBe(50);
-  });
 });
 
 describe("score robustness (audit 2026-11)", () => {
@@ -111,18 +98,10 @@ describe("score robustness (audit 2026-11)", () => {
     expect(e.cons.join(" ")).toMatch(/golpe/);
     expect(e.confidence).not.toBe("alta");
   });
-  it("profile with workplaces but no commute for this home: neutral part, lower confidence", () => {
-    const w = { preco: 40, custos: 12, deslocamento: 20, servicos: 18, imovel: 10 };
-    const e = evaluate({ ...good, weights: w, expectCommute: true, commute: null });
-    const part = e.parts.find((p) => p.key === "deslocamento")!;
-    expect(part.points).toBe(10);
+  it("workplaces but no commute for this home: neutral part, lower confidence", () => {
+    const e = evaluate({ ...good, expectCommute: true, commute: null });
+    expect(e.parts.find((p) => p.key === "deslocamento")!.points).toBe(10);
     expect(e.confidence).toBe("media");
-  });
-  it("expensive condo is a point of attention and lowers the buy yield part", () => {
-    const base = evaluate({ ...good, mode: "compra", yieldBp: 500 });
-    const pricey = evaluate({ ...good, mode: "compra", yieldBp: 500, condoVsMedianPct: -40 });
-    expect(pricey.score).toBeLessThan(base.score);
-    expect(pricey.cons.join(" ")).toMatch(/Condomínio por m² 40% acima/);
   });
   it("drivers name the parts that pulled the grade up and down", () => {
     const e = evaluate({ ...good, priceVsMedianPct: -25, recentDropBp: null });

@@ -121,9 +121,9 @@ describe("follow-up, alerts and evaluation", () => {
     expect(cheap.saleEvalScore).not.toBeNull();
     expect(cheap.rentEvalScore!).toBeGreaterThan(dear.rentEvalScore!);
     const ev = cheap.rentEval as { grade: string; parts: Array<{ key: string }>; pros: string[] };
-    expect(ev.parts.map((p) => p.key)).toEqual(["preco", "custos", "risco", "conveniencia", "imovel"]);
+    expect(ev.parts.map((p) => p.key)).toEqual(["preco", "custos", "conveniencia", "imovel"]);
     expect(ev.pros.join(" ")).toMatch(/abaixo da mediana/);
-    expect((dear.saleEval as { parts: Array<{ key: string }> }).parts.map((p) => p.key)).toContain("rendimento");
+    expect((dear.saleEval as { parts: Array<{ key: string }> }).parts.map((p) => p.key)).toContain("localizacao");
   });
 
   it("Telegram digests are split by whole items under the limit", () => {

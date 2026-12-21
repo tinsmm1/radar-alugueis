@@ -63,6 +63,8 @@ export const properties = pgTable(
     suites: smallint("suites"),
     bathrooms: smallint("bathrooms"),
     parking: smallint("parking"),
+    /** 0 = ground floor; null = not stated (the owner may correct it in property_tracking.floor). */
+    floor: smallint("floor"),
     features: text("features").array().notNull().default(sql`'{}'::text[]`),
     photo: text("photo"),
     /** Lowest rent among active listings and its listing's costs. */
@@ -168,6 +170,8 @@ export const listings = pgTable(
     suites: smallint("suites"),
     bathrooms: smallint("bathrooms"),
     parking: smallint("parking"),
+    /** 0 = ground floor; null = not stated (the owner may correct it in property_tracking.floor). */
+    floor: smallint("floor"),
     features: text("features").array().notNull().default(sql`'{}'::text[]`),
     advertiserType: text("advertiser_type"),
     advertiserName: text("advertiser_name"),
