@@ -116,9 +116,19 @@ export const properties = pgTable(
     /** Weighted average one-way minutes (sort and filter "até X min do trabalho"). */
     commuteMinutes: smallint("commute_minutes"),
     commuteAt: timestamp("commute_at", { withTimezone: true }),
+    /** Walking analysis (src/domain/places.ts PlacesSummary) and its columns for filters and sorting. */
+    placesSummary: jsonb("places_summary"),
+    locationScore: smallint("location_score"),
+    /** Walking metres to the nearest gym (null = none within the search radius or not analysed). */
+    gymWalkM: integer("gym_walk_m"),
+    /** Inside the owner's region of interest (src/domain/region.ts). */
+    inRegion: boolean("in_region"),
+    placesAt: timestamp("places_at", { withTimezone: true }),
     search: text("search"),
   },
   (t) => [
+    index("properties_location_score").on(t.locationScore),
+    index("properties_gym_walk").on(t.gymWalkM),
     index("properties_geom").using("gist", t.geom),
     index("properties_status").on(t.status),
     index("properties_neighborhood").on(t.neighborhoodKey),

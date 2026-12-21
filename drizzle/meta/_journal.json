@@ -50,6 +50,13 @@
       "when": 1795008401774,
       "tag": "0006_carregador_eletrico",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797895067778,
+      "tag": "0007_reforma_compra",
+      "breakpoints": true
     }
   ]
 }
