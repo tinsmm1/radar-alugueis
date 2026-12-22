@@ -175,6 +175,9 @@ describe("bulk collection", () => {
     await db().update(sources).set({ status: "pausada" }).where(eq(sources.key, "apify-zap"));
     const [zap] = await db().insert(sources).values({ key: "zap-robo", adapter: "apify", name: "ZAP Imóveis", url: "robo:omkar-cloud~zap-imoveis-scraper", status: "ativa" }).returning();
     Object.assign(apify, { runs: [], used: 0, rows: [], direct: [] });
+    // A state left by another robot does not count for this one.
+    const old = await state();
+    await db().update(sources).set({ assessment: { coleta: { ...old, credit: { ...old.credit!, actor: "outro/robo" } } } }).where(eq(sources.id, zap.id));
     const step = () => collectSource(zap, null, Date.now() + 18_000, { wait: true });
     expect((await step()).status).toBe("pending"); // started
     expect(apify.direct[0]).toBe("/v2/acts/omkar-cloud~zap-imoveis-scraper");

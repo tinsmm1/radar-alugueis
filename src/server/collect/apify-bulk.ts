@@ -4,7 +4,7 @@ import { actorPricing } from "@/domain/apify-budget";
 import { basePricing, collectActor, searchedPlace, type CollectActor } from "@/domain/collect-actors";
 import { keepListing } from "@/domain/collect-filters";
 import { planCollect } from "@/domain/collect-plan";
-import { EMPTY_RUN_STATS, settleRun, targetKey, type CollectRun, type CollectState } from "@/domain/collect-state";
+import { EMPTY_RUN_STATS, EMPTY_STATE, settleRun, targetKey, type CollectRun, type CollectState } from "@/domain/collect-state";
 import { adKeyOf } from "@/domain/dedup";
 import { regionBairro } from "@/domain/region";
 import { normalizeText } from "@/domain/text";
@@ -140,6 +140,9 @@ export async function collectBulk(source: SourceRow, deadline: number, store: St
   const actor = collectActor(robot.username, robot.name);
   if (!actor || robot.rent) return null;
   let state = await loadState(source.id);
+  // Another robot: what the previous one covered (or failed to) says nothing about this one.
+  const slug = `${robot.username}/${robot.name}`;
+  if (state.credit && state.credit.actor !== slug) state = { ...EMPTY_STATE, credit: { ...state.credit, actor: slug } };
   if (!state.run || state.run.ingested) {
     const last = await lastRun(source.url);
     if (last && last.id !== state.run?.id) state = { ...state, run: adopt(last) };
