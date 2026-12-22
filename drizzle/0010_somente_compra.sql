@@ -1,7 +1,24 @@
 -- Purchase-only Radar: removes rent-only listings and homes that are not apartments.
--- Data only (no DDL), every statement can run again without effect. A property the owner follows
+-- Data only (plus one archive table), every statement can run again without effect. A property the owner follows
 -- (favourite, funnel, visit or sale price watch) and its listings are never deleted.
 SET LOCAL lock_timeout = '30s';
+--> statement-breakpoint
+-- Everything this migration deletes or empties is copied first, so it can be undone by hand.
+CREATE TABLE IF NOT EXISTS "arquivo_aluguel" ("tabela" text NOT NULL, "id" bigint NOT NULL, "linha" jsonb NOT NULL, "arquivado_em" timestamptz NOT NULL DEFAULT now(), PRIMARY KEY ("tabela", "id"));
+--> statement-breakpoint
+INSERT INTO "arquivo_aluguel" ("tabela", "id", "linha")
+SELECT 'listings', l."id", to_jsonb(l) FROM "listings" l
+WHERE 'aluguel' = ANY(l."purposes") OR l."rent_cents" IS NOT NULL OR l."sale_price_cents" IS NULL OR (l."type" IS NOT NULL AND l."type" NOT IN ('apartamento', 'cobertura', 'area_privativa'))
+ON CONFLICT DO NOTHING;
+--> statement-breakpoint
+INSERT INTO "arquivo_aluguel" ("tabela", "id", "linha")
+SELECT 'price_history', h."id", to_jsonb(h) FROM "price_history" h JOIN "arquivo_aluguel" a ON a."tabela" = 'listings' AND a."id" = h."listing_id"
+ON CONFLICT DO NOTHING;
+--> statement-breakpoint
+INSERT INTO "arquivo_aluguel" ("tabela", "id", "linha")
+SELECT 'properties', p."id", to_jsonb(p) FROM "properties" p
+WHERE p."for_rent" OR p."rent_cents" IS NOT NULL OR p."type" IS NULL OR p."type" NOT IN ('apartamento', 'cobertura', 'area_privativa') OR NOT EXISTS (SELECT 1 FROM "listings" l WHERE l."property_id" = p."id")
+ON CONFLICT DO NOTHING;
 --> statement-breakpoint
 -- Duplex was a type of its own: it is a penthouse only when the ad says so, otherwise an apartment.
 UPDATE "listings" SET "type" = CASE WHEN concat_ws(' ', "title", "description") ~* 'cobertura duplex|duplex (de |na |em )?cobertura' OR "title" ~* '\mcobertura\M' THEN 'cobertura' ELSE 'apartamento' END WHERE "type" = 'duplex';
