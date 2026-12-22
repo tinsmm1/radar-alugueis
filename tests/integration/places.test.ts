@@ -41,7 +41,7 @@ describe("owner's reference points on the shipped data (straight line × 1,3, no
     expect((await vilaAreas()).length).toBe(113);
   });
   it.each([
-    ["Rua Verdum", -19.94141, -43.96444, 35, 55],
+    ["Rua Verdum", -19.94141, -43.96444, 35, 60],
     ["Rua Engenheiro Zoroastro Torres", -19.95005, -43.94533, 35, 60],
     ["Rua Copérnico Pinto Coelho", -19.95088, -43.94397, 35, 60],
     ["Rua Desembargador Alfredo de Albuquerque", -19.94118, -43.94194, 90, 100],

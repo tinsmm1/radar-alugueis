@@ -37,19 +37,20 @@ describe("services on foot", () => {
 });
 
 describe("entorno", () => {
-  it("rises with the distance, faster for smaller areas", () => {
-    expect([0, 100, 400, 700, 2000].map((d) => surroundingsScore(d, "grande"))).toEqual([0, 0, 50, 100, 100]);
-    expect([100, 275, 450].map((d) => surroundingsScore(d, "média"))).toEqual([0, 50, 100]);
-    expect([50, 150, 250].map((d) => surroundingsScore(d, "pequena"))).toEqual([0, 50, 100]);
+  it("only large areas weigh in full, medium ones lightly, small ones never", () => {
+    expect([0, 100, 300, 500, 2000].map((d) => surroundingsScore(d, "grande"))).toEqual([0, 0, 50, 100, 100]);
+    expect([0, 100, 200, 300].map((d) => surroundingsScore(d, "média"))).toEqual([75, 75, 88, 100]);
+    expect([0, 50, 250].map((d) => surroundingsScore(d, "pequena"))).toEqual([100, 100, 100]);
   });
   it("classes by area, and an aglomerado is always large", () => {
-    expect([sizeOfArea(8_500, false), sizeOfArea(20_000, false), sizeOfArea(60_000, false), sizeOfArea(2_400, true)]).toEqual(["pequena", "média", "grande", "grande"]);
+    expect([sizeOfArea(8_500, false), sizeOfArea(34_000, false), sizeOfArea(213_000, false), sizeOfArea(2_400, true)]).toEqual(["pequena", "média", "grande", "grande"]);
   });
-  it("the area that weighs most decides, not the nearest one", () => {
-    const small = { distanceM: 240, name: "Enclave", size: "pequena" as const };
-    const large = { distanceM: 400, name: "Aglomerado", size: "grande" as const };
+  it("the area that weighs most decides, and a small enclave is not mentioned beside another", () => {
+    const small = { distanceM: 40, name: "Enclave", size: "pequena" as const };
+    const large = { distanceM: 300, name: "Aglomerado", size: "grande" as const };
     expect(decisiveArea([small, large])).toMatchObject({ name: "Aglomerado", score: 50 });
-    expect(decisiveArea([{ ...large, distanceM: 1500 }, { ...small, distanceM: 900 }])).toMatchObject({ name: "Enclave", score: 100 });
+    expect(decisiveArea([{ ...large, distanceM: 1500 }, small])).toMatchObject({ name: "Aglomerado", score: 100 });
+    expect(decisiveArea([small])).toMatchObject({ name: "Enclave", score: 100 });
     expect(decisiveArea([])).toBeNull();
   });
   it("states a distance and a size, in neutral words", () => {
@@ -91,7 +92,7 @@ describe("location summary", () => {
   });
   it("owner's reference streets, same services: Alfredo de Albuquerque > Carlos Gomes > Zoroastro Torres > Copérnico", () => {
     // Metres measured against the PBH outlines; the last two both sit under the zero threshold.
-    const s = [731, 460, 84, 6].map((d) => summarisePlaces(essentials, { ...NO_AROUND, surroundings: surroundingsOf(d, "Vila A") }, false).score!);
+    const s = [731, 420, 84, 6].map((d) => summarisePlaces(essentials, { ...NO_AROUND, surroundings: surroundingsOf(d, "Vila A") }, false).score!);
     expect(s[0]).toBeGreaterThan(s[1]);
     expect(s[1]).toBeGreaterThan(s[2]);
     expect(s[2]).toBeGreaterThanOrEqual(s[3]);
