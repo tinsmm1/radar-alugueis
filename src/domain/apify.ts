@@ -1,6 +1,7 @@
 import { classifyType, detectFeatures, EMPTY_LISTING, inScope, normalizedListingSchema, RENT_ONLY, saleOnly, withImpliedFeatures, type Mode, type NormalizedListing } from "./listing";
 import { parseFloor } from "./floor";
 import { parseArea, parseCount, parseMoney } from "./money";
+import { trimRaw } from "./raw-trim";
 import { normalizeText, titleCase } from "./text";
 
 /**
@@ -67,6 +68,8 @@ function photoUrls(item: Obj): string[] {
       if (/^https?:\/\//i.test(fixed)) out.push(fixed);
     }
   }
+  const cover = str(item.photo, 2000);
+  if (!out.length && cover && /^https?:\/\//i.test(cover)) out.push(cover);
   return [...new Set(out)].slice(0, 40);
 }
 
@@ -76,6 +79,9 @@ function linkOf(item: Obj): string | null {
   if (/^https?:\/\//i.test(href)) return href;
   return null;
 }
+
+/** ".../imovel/venda-apartamento-...-id-2745612345/" → "2745612345"; the slug changes with the listing, the id does not. */
+const portalId = (link: string | null): string | null => (link && /-id-(\d{6,})/.exec(link)?.[1]) || link;
 
 /** "RENTAL" / "SALE" / "aluguel" / "venda" / "For Rent"… → mode. */
 function modeOf(v: unknown): Mode | null {
@@ -96,7 +102,7 @@ export function isCommercial(usage: string | null, typeHint: string | null, titl
 }
 
 export function mapApifyItem(item: Obj, fallbackMode: Mode | null): NormalizedListing | { skip: string } {
-  const externalId = str(p(item, "id", "listingId", "externalId", "code", "codigo", "legacyId", "listId"), 200) ?? linkOf(item);
+  const externalId = str(p(item, "id", "listingId", "externalId", "code", "codigo", "legacyId", "listId"), 200) ?? portalId(linkOf(item));
   if (!externalId) return { skip: "sem identificador" };
 
   let rentCents: number | null = null;
@@ -121,14 +127,14 @@ export function mapApifyItem(item: Obj, fallbackMode: Mode | null): NormalizedLi
   if (salePriceCents == null) salePriceCents = parseMoney(p(item, "salePrice", "sellPrice", "precoVenda", "valorVenda"));
   const genericPrice = parseMoney(p(item, "price", "preco", "valor", "priceValue", "price.value", "price.amount"));
   if (genericPrice != null && rentCents == null && salePriceCents == null) {
-    const mode = modeOf(p(item, "businessType", "transactionType", "operationType", "purpose", "finalidade", "negocio", "type")) ?? fallbackMode;
+    const mode = modeOf(p(item, "businessType", "business", "transaction", "transactionType", "operationType", "purpose", "finalidade", "negocio", "type")) ?? fallbackMode;
     // Without a stated deal, a price under R$ 30 mil is a rent, above it a sale.
     if (mode === "aluguel" || (mode == null && genericPrice < 3_000_000)) rentCents = genericPrice;
     else salePriceCents = genericPrice;
   }
-  condoCents ??= parseMoney(p(item, "condoFee", "condominium", "condominio", "valorCondominio", "monthlyCondoFee"));
+  condoCents ??= parseMoney(p(item, "condoFee", "condominium", "condominio", "valorCondominio", "monthlyCondoFee", "condo_fee_monthly", "condo_fee"));
   if (iptuCents == null) {
-    const yearly = parseMoney(p(item, "yearlyIptu", "iptuAnual"));
+    const yearly = parseMoney(p(item, "yearlyIptu", "iptuAnual", ...(/year|anual/i.test(String(item.iptu_period ?? "")) ? ["iptu"] : [])));
     const monthly = parseMoney(p(item, "iptu", "iptuMensal", "monthlyIptu"));
     if (yearly != null) [iptuCents, iptuPeriod] = [yearly, "anual"];
     else if (monthly != null) [iptuCents, iptuPeriod] = [monthly, "mensal"];
@@ -142,7 +148,7 @@ export function mapApifyItem(item: Obj, fallbackMode: Mode | null): NormalizedLi
 
   const title = str(p(item, "title", "titulo", "name"));
   const description = str(p(item, "description", "descricao", "desc"), 20_000);
-  const typeHint = str(p(item, "unitTypes", "propertyType", "type", "tipo", "unitType", "category"));
+  const typeHint = str(p(item, "unitTypes", "propertyType", "property_type", "type", "tipo", "unitType", "category"));
   const usage = str(p(item, "usageType", "usage", "finalidadeUso"));
   if (isCommercial(usage, typeHint, title)) return { skip: "não residencial" };
   if (!salePriceCents) return { skip: RENT_ONLY };
@@ -152,11 +158,11 @@ export function mapApifyItem(item: Obj, fallbackMode: Mode | null): NormalizedLi
   const amenityText = Array.isArray(amenities) ? amenities.map(String).join(" ").replace(/_/g, " ") : str(amenities, 2000);
   const allAmenities = [isObj(item.listing) ? item.listing.amenities : undefined, item.amenities, item.features].flatMap((a) => (Array.isArray(a) ? a.map(String) : [])).join(" ").replace(/_/g, " ");
 
-  const lat = num(p(item, "address.point.lat", "address.geoLocation.location.lat", "location.lat", "latitude", "lat", "geo.lat", "coordinates.lat"));
-  const lng = num(p(item, "address.point.lon", "address.point.lng", "address.geoLocation.location.lon", "location.lng", "location.lon", "longitude", "lng", "lon", "geo.lng", "coordinates.lng"));
-  const city = str(p(item, "address.city", "city", "cidade", "location.city"), 120);
-  const neighborhood = str(p(item, "address.neighborhood", "neighborhood", "bairro", "location.neighborhood", "address.district", "district"), 120);
-  const advertiserName = str(pick(item, "account.name", "advertiser.name", "publisher.name", "realEstate.name", "imobiliaria", "agency.name", "listing.advertiserName"), 200);
+  const lat = num(p(item, "address.point.lat", "address.geoLocation.location.lat", "location.lat", "latitude", "address_latitude", "lat", "geo.lat", "coordinates.lat"));
+  const lng = num(p(item, "address.point.lon", "address.point.lng", "address.geoLocation.location.lon", "location.lng", "location.lon", "longitude", "address_longitude", "lng", "lon", "geo.lng", "coordinates.lng"));
+  const city = str(p(item, "address.city", "city", "address_city", "cidade", "location.city"), 120);
+  const neighborhood = str(p(item, "address.neighborhood", "neighborhood", "neighbourhood", "address_neighborhood", "bairro", "location.neighborhood", "address.district", "district"), 120);
+  const advertiserName = str(pick(item, "account.name", "advertiser.name", "publisher.name", "realEstate.name", "imobiliaria", "agency.name", "listing.advertiserName", "advertiserName", "advertiser_name", "advertiser"), 200);
 
   const candidate: NormalizedListing = {
     ...EMPTY_LISTING,
@@ -172,21 +178,22 @@ export function mapApifyItem(item: Obj, fallbackMode: Mode | null): NormalizedLi
     condoCents,
     iptuCents,
     iptuPeriod,
-    areaM2: parseArea(p(item, "usableAreas", "usableArea", "area", "areaUtil", "totalAreas", "totalArea", "size", "metragem")),
+    areaM2: parseArea(p(item, "usableAreas", "usableArea", "usable_area_m2", "areaM2", "area", "areaUtil", "totalAreas", "totalArea", "total_area_m2", "totalAreaM2", "size", "metragem")),
     bedrooms: parseCount(p(item, "bedrooms", "quartos", "rooms", "dormitorios")),
     suites: parseCount(p(item, "suites", "suítes")),
     bathrooms: parseCount(p(item, "bathrooms", "banheiros")),
-    parking: parseCount(p(item, "parkingSpaces", "parking", "vagas", "garage", "garages")),
+    parking: parseCount(p(item, "parkingSpaces", "parking_spaces", "parking", "vagas", "garage", "garages")),
     floor: parseFloor(p(item, "unitFloor", "floor", "andar")),
     features: detectFeatures(title, description, amenityText, allAmenities),
     advertiserType: advertiserName ? "imobiliaria" : null,
     advertiserName,
     photos: photoUrls(item),
-    street: str(p(item, "address.street", "street", "rua", "logradouro"), 200),
-    number: str(p(item, "address.streetNumber", "streetNumber", "numero"), 20),
+    street: str(p(item, "address.street", "street", "address_street", "rua", "logradouro"), 200),
+    number: str(p(item, "address.streetNumber", "streetNumber", "street_number", "address_number", "numero"), 20),
     neighborhood: neighborhood && titleCase(neighborhood),
     city: city && titleCase(city),
-    postalCode: str(p(item, "address.zipCode", "zipCode", "cep", "postalCode"), 12),
+    postalCode: str(p(item, "address.zipCode", "zipCode", "zip_code", "zip", "address_zip", "cep", "postalCode"), 12),
+    addressHidden: item.locationApproximate === true || item.location_approximate === true,
     lat: lat != null && lat >= -90 && lat <= 90 && lat !== 0 ? lat : null,
     lng: lng != null && lng >= -180 && lng <= 180 && lng !== 0 ? lng : null,
   };
@@ -194,14 +201,6 @@ export function mapApifyItem(item: Obj, fallbackMode: Mode | null): NormalizedLi
   const valid = normalizedListingSchema.safeParse(withImpliedFeatures(saleOnly(candidate) ?? candidate));
   if (!valid.success) return { skip: "dados inválidos" };
   return valid.data;
-}
-
-/** Contact data is dropped from the stored payload (LGPD). */
-const CONTACT_KEYS = /phone|telefone|whatsapp|email|e-mail|contact|celular/i;
-function scrub(v: unknown): unknown {
-  if (Array.isArray(v)) return v.map(scrub);
-  if (isObj(v)) return Object.fromEntries(Object.entries(v).filter(([k]) => !CONTACT_KEYS.test(k)).map(([k, x]) => [k, scrub(x)]));
-  return v;
 }
 
 export function parseApifyItems(items: unknown, fallbackMode: Mode | null = null): ApifyResult {
@@ -219,7 +218,7 @@ export function parseApifyItems(items: unknown, fallbackMode: Mode | null = null
     if (seen.has(res.externalId)) continue;
     seen.add(res.externalId);
     listings.push(res);
-    raws[res.externalId] = scrub(raw);
+    raws[res.externalId] = trimRaw(raw);
   }
   return { listings, raws, skipped };
 }

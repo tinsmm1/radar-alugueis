@@ -71,7 +71,8 @@ async function work(stage: Stage, runId: number, deadline: number, stats: Record
       const todo = (await db.select().from(sources).where(and(inArray(sources.adapter, scheduled), inArray(sources.status, ["ativa", "pendente"])))).filter((s) => !done.has(s.id));
       for (const s of todo) {
         if (Date.now() > deadline - 15_000) return { done: false, note: `fontes: ${done.size} de ${done.size + todo.length}` };
-        const r = await collectSource(s, runId);
+        const r = await collectSource(s, runId, deadline);
+        if (r.status === "pending") return { done: false, note: r.error ?? `${s.name}: leitura em andamento` };
         done.add(s.id);
         stats[`fonte:${s.key}`] = r.status;
       }

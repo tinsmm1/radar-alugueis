@@ -85,7 +85,7 @@ export async function notifyFollowed(before: Before, { ids, merged }: Regrouped,
   return insert(values);
 }
 
-const away = (kind: "indisponivel" | "voltou", propertyId: number, extra: Partial<AwayPayload>): NewNotice => ({
+const away = (kind: "indisponivel" | "conferir" | "voltou", propertyId: number, extra: Partial<AwayPayload>): NewNotice => ({
   kind, propertyId, dedupKey: `${kind}:${propertyId}:fav:${day()}`, payload: { favorite: true, mode: "compra", ...extra } satisfies AwayPayload,
 });
 
@@ -116,4 +116,13 @@ export async function favouritesMoved(left: string[], back: string[]): Promise<n
     followedSince(),
   ]);
   return insert(rows.filter((r) => r.pid != null && followed.has(r.pid) && !r.elsewhere).map((r) => away(left.includes(r.ext) ? "indisponivel" : "voltou", r.pid!, { reason: "favoritos" })));
+}
+
+/** Followed homes a complete sweep did not return: out of the price range or removed, to be checked. Nothing when another source saw the home in the last two days. */
+export async function leftTheSweep(propertyIds: number[], sourceId: number): Promise<number> {
+  if (!propertyIds.length) return 0;
+  const online = await getDb().selectDistinct({ pid: listings.propertyId }).from(listings)
+    .where(and(inArray(listings.propertyId, propertyIds), sql`${listings.sourceId} <> ${sourceId}`, eq(listings.status, "ativo"), sql`${listings.lastSeenAt} > now() - interval '2 days'`));
+  const elsewhere = new Set(online.map((r) => r.pid));
+  return insert(propertyIds.filter((id) => !elsewhere.has(id)).map((id) => away("conferir", id, {})));
 }

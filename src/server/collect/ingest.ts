@@ -38,7 +38,8 @@ export async function ingest(sourceId: number, items: NormalizedListing[], raws:
     const existing = await tx
       .select({ id: listings.id, externalId: listings.externalId, status: listings.status, missingCount: listings.missingCount, lastSeenAt: listings.lastSeenAt, rentCents: listings.rentCents, condoCents: listings.condoCents, iptuCents: listings.iptuCents, salePriceCents: listings.salePriceCents, type: listings.type, rawId: listings.rawId })
       .from(listings)
-      .where(eq(listings.sourceId, sourceId));
+      // A partial collection only needs the rows it brings (bulk runs store thousands in batches).
+      .where(opts.fullSnapshot ? eq(listings.sourceId, sourceId) : and(eq(listings.sourceId, sourceId), inArray(listings.externalId, items.map((l) => l.externalId))));
     const byExt = new Map(existing.map((e) => [e.externalId, e]));
     const lastHash = new Map<number, string>();
     const rawIds = existing.map((e) => e.rawId).filter((x): x is number => x != null);

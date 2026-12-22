@@ -31,6 +31,7 @@ export async function regroup(touched: number[]): Promise<{ ids: number[]; opene
   // Properties of touched listings always refresh (an unavailable listing leaves the grouping
   // below but its property's status must follow).
   const dirty = new Set<number>(seeds.map((s) => s.propertyId).filter((x): x is number => x != null));
+  const isTouched = new Set(touched);
   for (const block of blocks) {
     const [nb, bd] = block.split("|");
     const rows = await db
@@ -55,8 +56,9 @@ export async function regroup(touched: number[]): Promise<{ ids: number[]; opene
         target = p.id;
       }
       claimed.add(target);
-      dirty.add(target);
       const moving = group.filter((id) => current.get(id) !== target);
+      // A property whose listings did not change has nothing to recompute (blocks can hold hundreds).
+      if (moving.length || group.some((id) => isTouched.has(id))) dirty.add(target);
       if (moving.length) await db.update(listings).set({ propertyId: target }).where(inArray(listings.id, moving));
       for (const old of owned.filter((p) => p !== target)) {
         dirty.add(old);

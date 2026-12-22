@@ -93,6 +93,24 @@ De qualquer fonte entram apenas anúncios **à venda** de **apartamento, cobertu
 | Áreas de risco geológico (Urbel), carta de inundações, pontos críticos de alagamento (Defesa Civil) | Prefeitura de Belo Horizonte | Os servidores da PBH (dados.pbh.gov.br, BHMap) recusam acesso de servidores (403) | **Importação manual de GeoJSON** em Administração → Camadas |
 | Ocorrências de segurança pública por bairro | Sem base oficial aberta nessa granularidade acessível | — | **Não exibida.** O app não classifica bairros como seguros ou perigosos |
 
+## Coleta em lote: varredura e novidades
+
+Com um destes robôs da Apify Store, o Radar monta a busca sozinho a partir dos seus filtros (a tarefa pode ficar com a entrada padrão):
+
+| Robô | Preço por mil anúncios | Observação |
+|---|---|---|
+| `omkar-cloud/zap-imoveis-scraper` | US$ 0,40 | Recomendado. Filtra vagas e, no modo monitor, promete devolver só o que é novo ou mudou de preço. |
+| `ninja.dev/zap-imoveis-scraper` | US$ 1,00 | Não filtra vagas: parte do crédito vai para anúncios descartados na importação. |
+| `dadocerto/zap-imoveis-scraper` | US$ 1,40 | Filtra vagas e devolve só os novos, sem mudanças de preço. |
+
+- **Varredura:** todos os anúncios da região dentro dos filtros. A primeira começa logo; as outras vêm no início de cada ciclo de cobrança e, dentro dele, com o intervalo que o crédito permitir. Uma varredura interrompida continua de onde parou, inclusive no ciclo seguinte.
+- **Novidades:** nos dias sem varredura, os anúncios ainda não vistos (ou os mais recentes, se o robô não tem memória).
+- **Sem o filtro de vagas:** uma vez por ciclo, só se sobrar crédito, para achar anúncios que não informam as vagas.
+- **Crédito:** nunca passa de 90% dos US$ 5 grátis, contando tudo o que a conta já usou no ciclo.
+- **Anúncio que some:** só uma varredura completa conta como ausência; as buscas diárias, nunca. O imóvel que você acompanha nunca é dado como indisponível por isso: aparece como "Fora da faixa ou removido, conferir", porque o preço pode ter saído dos seus limites.
+
+O cartão **Coleta**, em Administração, mostra a base por bairro, a última varredura, o crédito e o que a próxima coleta vai fazer.
+
 ## Filtros da coleta automática (Apify)
 
 Em **Administração → Fontes → Filtros da coleta automática**. O padrão é R$ 450 mil a R$ 700 mil, 70 m² ou mais, 2 quartos ou mais, 2 vagas ou mais e os bairros da região de interesse.

@@ -7,7 +7,7 @@ import type { ListingEvent } from "../collect/ingest";
 import { followedSince } from "../follow/ids";
 import { matchingIds } from "../search";
 
-export type NotificationKind = "novo" | "baixa_preco" | "preco_alvo" | "perfil" | "carregador" | "indisponivel" | "voltou" | "fonte_falhou";
+export type NotificationKind = "novo" | "baixa_preco" | "preco_alvo" | "perfil" | "carregador" | "indisponivel" | "conferir" | "voltou" | "fonte_falhou";
 
 export const KIND_LABEL: Record<NotificationKind, string> = {
   novo: "Novo imóvel na sua busca",
@@ -16,6 +16,7 @@ export const KIND_LABEL: Record<NotificationKind, string> = {
   perfil: "Oportunidade para o seu perfil",
   carregador: "⚡ Imóvel com carregador de carro elétrico",
   indisponivel: "Saiu do ar",
+  conferir: "Fora da faixa ou removido, conferir",
   voltou: "Voltou ao ar",
   fonte_falhou: "Fonte com falha",
 };

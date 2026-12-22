@@ -10,7 +10,7 @@ import { logger } from "@/lib/logger";
 import { safeFetch } from "../http";
 import { getCollectFilters } from "../collect-filters";
 
-const API = "https://api.apify.com/v2";
+export const API = "https://api.apify.com/v2";
 const MAX_BYTES = 25 * 1024 * 1024;
 const MAX_ITEMS_READ = 5_000;
 /** A new run starts only when the last one began this long ago (one run per day per task). */
@@ -28,13 +28,13 @@ function token(): string {
   return t;
 }
 
-function taskPath(task: string): string {
+export function taskPath(task: string): string {
   const id = apifyTaskId(task);
   if (!id) throw new Error("Identificador de tarefa do Apify inválido.");
   return `${API}/actor-tasks/${encodeURIComponent(id)}`;
 }
 
-async function call(url: string, opts: { method?: "GET" | "POST"; notFound?: "null"; body?: unknown } = {}): Promise<unknown> {
+export async function call(url: string, opts: { method?: "GET" | "POST"; notFound?: "null"; body?: unknown } = {}): Promise<unknown> {
   const res = await safeFetch(url, {
     method: opts.method,
     body: opts.method === "POST" ? JSON.stringify(opts.body ?? {}) : undefined,
@@ -56,10 +56,10 @@ async function call(url: string, opts: { method?: "GET" | "POST"; notFound?: "nu
 }
 
 type Obj = Record<string, unknown>;
-const data = (v: unknown): Obj => (v && typeof v === "object" && "data" in v && v.data && typeof v.data === "object" ? (v.data as Obj) : {});
+export const data = (v: unknown): Obj => (v && typeof v === "object" && "data" in v && v.data && typeof v.data === "object" ? (v.data as Obj) : {});
 
 /** Run states whose dataset is final (a run stopped by its cost cap is ABORTED but its items are valid). */
-const FINISHED = new Set(["SUCCEEDED", "ABORTED", "TIMED-OUT"]);
+export const FINISHED = new Set(["SUCCEEDED", "ABORTED", "TIMED-OUT"]);
 
 /** Items of the last finished run of the task ([] when there is none yet). */
 export async function fetchApifyItems(task: string): Promise<unknown[]> {
@@ -83,7 +83,7 @@ export async function apifyTaskDeal(task: string, name = ""): Promise<Deal> {
 }
 
 /** Active Apify sources that share the credit: rent tasks never run, so they do not count. */
-async function activeSaleTasks(): Promise<number> {
+export async function activeSaleTasks(): Promise<number> {
   const rows = await getDb().select({ url: sources.url, name: sources.name }).from(sources).where(and(eq(sources.adapter, "apify"), eq(sources.status, "ativa")));
   const deals = await Promise.all(rows.map((r) => (r.url ? apifyTaskDeal(r.url, r.name) : null)));
   return deals.filter((d) => d !== "RENTAL").length;

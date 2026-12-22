@@ -18,6 +18,7 @@ const ICON: Record<NotificationKind, { icon: typeof Bell; className: string }> =
   perfil: { icon: Compass, className: "bg-teal-50 text-teal-700" },
   carregador: { icon: Zap, className: "bg-amber-100 text-amber-800" },
   indisponivel: { icon: XCircle, className: "bg-zinc-100 text-zinc-600" },
+  conferir: { icon: AlertTriangle, className: "bg-amber-50 text-amber-700" },
   voltou: { icon: RotateCcw, className: "bg-sky-50 text-sky-700" },
   fonte_falhou: { icon: AlertTriangle, className: "bg-red-50 text-red-700" },
 };

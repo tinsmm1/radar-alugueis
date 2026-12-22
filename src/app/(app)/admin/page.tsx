@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { AlertTriangle, CalendarClock, CheckCircle2, Mail, MessageCircle } from "lucide-react";
 import { Pill, Section, Stat, StatusPill } from "@/components/admin/ui";
+import { CollectCard } from "@/components/admin/collect-card";
 import { RunNow } from "@/components/admin/run-now";
 import { formatDateTime, formatDuration, overview } from "@/server/queries/admin";
+import { collectOverview } from "@/server/queries/collect";
 import { requireAuth } from "@/auth/session";
 
 export const metadata = { title: "Visão geral" };
@@ -11,7 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminOverview() {
   // Each page verifies the session itself (defence in depth: the layout check alone can be skipped by partial renders).
   await requireAuth();
-  const o = await overview();
+  const [o, collect] = await Promise.all([overview(), collectOverview()]);
   const stats = (o.last?.stats ?? {}) as Record<string, unknown>;
   const pct = o.location.total ? Math.round((o.location.located / o.location.total) * 100) : 0;
   return (
@@ -54,6 +56,7 @@ export default async function AdminOverview() {
           </p>
         )}
       </Section>
+      <CollectCard data={collect} />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Section title="Base de imóveis">
