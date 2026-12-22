@@ -5,6 +5,9 @@ import { draftToListing, extractListing, IMPORT_TYPES, type ListingDraft } from 
 import { FEATURES, httpUrl } from "@/domain/listing";
 import { canonicalUrl, htmlToSnapshot, refusalReason } from "@/domain/page-snapshot";
 import { assertPublicUrl, decodeText, FetchError, safeFetch } from "../http";
+import { firstRead } from "@/domain/link-reread";
+import { dayKey } from "@/domain/visits";
+import { rememberRead } from "../follow/link-state";
 import { importSource, startTracking, storeImported } from "./store";
 
 export type LinkPreview = { status: "lido"; draft: ListingDraft } | { status: "recusado"; reason: string; url: string };
@@ -39,6 +42,8 @@ export const confirmedSchema = z.object({
   bedrooms: count, suites: count, bathrooms: count, parking: count, floor: z.int().min(0).max(100, "Andar inválido.").nullable(),
   features: z.array(z.enum(FEATURES)).max(30), photos: z.array(httpUrl).max(40),
   street: words(200), number: words(20), neighborhood: z.string("Informe o bairro.").trim().min(2, "Informe o bairro.").max(120), city: words(120),
+  /** Price read from the page, before the owner's corrections. */
+  readPriceCents: cents(100_000_000_000).default(null),
   lat: z.number().min(-90).max(90).nullable(), lng: z.number().min(-180).max(180).nullable(), approximate: z.boolean(),
 });
 export type ConfirmedDraft = z.input<typeof confirmedSchema>;
@@ -50,6 +55,7 @@ export async function saveLink(d: z.output<typeof confirmedSchema>): Promise<{ p
   const listing = draftToListing({ ...d, refusal: null, deal: "venda", city: d.city ?? "Belo Horizonte" }, externalId, d.type);
   if (!listing) throw new Error("Confirmed draft did not normalize");
   const stored = await storeImported(source, [listing], { [externalId]: { url: d.url, andar: d.floor } });
+  await rememberRead(externalId, firstRead(dayKey(new Date()), d.readPriceCents));
   const propertyId = stored.propertyOf.get(externalId) ?? null;
   if (propertyId != null) await startTracking([{ propertyId, stage: "analise", folder: null }]);
   return { propertyId, created: stored.created > 0 };

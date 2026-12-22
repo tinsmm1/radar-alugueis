@@ -55,7 +55,7 @@ export function DraftForm({ draft, onSaved, onCancel }: { draft: ListingDraft; o
       const res = await saveImported({
         url: draft.url, title: str("title"), description: draft.description, type: fd.get("type") as ImportType, salePriceCents: cents("price") ?? 0, condoCents: cents("condo"), iptuCents: cents("iptu"),
         iptuPeriod: period === "mensal" || period === "anual" ? period : null, areaM2: n("area"), bedrooms: n("bedrooms"), suites: n("suites"), bathrooms: n("bathrooms"), parking: n("parking"), floor: n("floor"),
-        features: draft.features, photos, street, number, neighborhood, city: str("city"), lat: same ? draft.lat : null, lng: same ? draft.lng : null, approximate: same && draft.approximate,
+        features: draft.features, photos, street, number, neighborhood, city: str("city"), lat: same ? draft.lat : null, lng: same ? draft.lng : null, approximate: same && draft.approximate, readPriceCents: draft.salePriceCents,
       });
       if (res.ok) onSaved(res.data);
       else setError(res.error);

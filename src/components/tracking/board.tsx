@@ -15,10 +15,10 @@ import { BrokerDialog } from "./broker-dialog";
 const PAGE = 30;
 
 /** The control board: columns by stage on a wide screen, one stage at a time (tabs) on a phone. */
-export function Board({ items, now, initialStage }: { items: BoardItem[]; now: Date; initialStage: TrackStage | null }) {
-  const [filter, setFilter] = useState<BoardFilter>(EMPTY_BOARD_FILTER);
+export function Board({ items, now, initialStage, dropped = false }: { items: BoardItem[]; now: Date; initialStage: TrackStage | null; dropped?: boolean }) {
+  const [filter, setFilter] = useState<BoardFilter>({ ...EMPTY_BOARD_FILTER, dropped });
   const [sort, setSort] = useState<BoardSort>("recentes");
-  const [tab, setTab] = useState<TrackStage>(() => initialStage ?? STAGES.find((s) => items.some((i) => i.stage === s)) ?? "analise");
+  const [tab, setTab] = useState<TrackStage>(() => initialStage ?? STAGES.find((s) => items.some((i) => i.stage === s && matchesBoard(i, { ...EMPTY_BOARD_FILTER, dropped }))) ?? "analise");
   const [picked, setPicked] = useState<ReadonlySet<number>>(new Set());
   const [limit, setLimit] = useState<Partial<Record<TrackStage, number>>>({});
   const [sending, setSending] = useState(false);

@@ -4,6 +4,7 @@ import { getDb } from "@/db";
 import { favorites, notifications, properties, savedSearches } from "@/db/schema";
 import { describeFilter, filterFromParams } from "@/domain/filters";
 import { cardColumns, searchProperties, type PropertyCard } from "../search";
+import { isFollowedDrop } from "../follow/queries";
 import { getSettings } from "../settings";
 
 export type FavoriteItem = { card: PropertyCard; note: string | null; addedAt: Date };
@@ -56,6 +57,7 @@ export type NotificationView = {
   telegramAt: Date | null;
   propertyId: number | null;
   title: string | null;
+  street: string | null;
   neighborhood: string | null;
   totalCents: number | null;
   rentCents: number | null;
@@ -65,18 +67,20 @@ export type NotificationView = {
   unread: boolean;
 };
 
-export async function notificationViews(limit = 100): Promise<NotificationView[]> {
+/** Latest notices; `drops` picks only the price drops of followed homes, or everything else. */
+export async function notificationViews(limit = 100, drops = false): Promise<NotificationView[]> {
   const seenAt = (await getSettings()).notificationsSeenAt;
   const rows = await getDb()
-    .select({ n: notifications, title: properties.title, neighborhood: properties.neighborhood, totalCents: properties.totalCents, rentCents: properties.rentCents, salePriceCents: properties.salePriceCents, isDemo: properties.isDemo })
+    .select({ n: notifications, title: properties.title, street: properties.street, neighborhood: properties.neighborhood, totalCents: properties.totalCents, rentCents: properties.rentCents, salePriceCents: properties.salePriceCents, isDemo: properties.isDemo })
     .from(notifications)
     .leftJoin(properties, eq(properties.id, notifications.propertyId))
+    .where(drops ? isFollowedDrop : sql`(${isFollowedDrop}) is not true`)
     .orderBy(desc(notifications.createdAt))
     .limit(limit);
   return rows.map((r) => ({
     id: r.n.id, kind: r.n.kind, createdAt: r.n.createdAt, emailedAt: r.n.emailedAt, telegramAt: r.n.telegramAt, propertyId: r.n.propertyId,
-    title: r.title, neighborhood: r.neighborhood, totalCents: r.totalCents, rentCents: r.rentCents, salePriceCents: r.salePriceCents, isDemo: r.isDemo, payload: r.n.payload as NotificationView["payload"],
-    unread: !seenAt || r.n.createdAt > seenAt,
+    title: r.title, street: r.street, neighborhood: r.neighborhood, totalCents: r.totalCents, rentCents: r.rentCents, salePriceCents: r.salePriceCents, isDemo: r.isDemo, payload: r.n.payload as NotificationView["payload"],
+    unread: (!seenAt || r.n.createdAt > seenAt) && !(r.n.payload as { seen?: boolean } | null)?.seen,
   }));
 }
 

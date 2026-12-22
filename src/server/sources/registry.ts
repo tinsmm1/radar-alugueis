@@ -2,6 +2,8 @@ import "server-only";
 import { parseApifyItems } from "@/domain/apify";
 import { ApifySkip, fetchApifyItems, startDailyApifyRun } from "./apify-client";
 import { keepListing } from "@/domain/collect-filters";
+import { adKeyOf } from "@/domain/dedup";
+import { followedAds } from "../follow/ids";
 import { bairroRegionals, getCollectFilters } from "../collect-filters";
 import { parseVrsync } from "@/domain/vrsync";
 import type { NormalizedListing } from "@/domain/listing";
@@ -62,8 +64,9 @@ export const ADAPTERS: Record<string, Adapter> = {
       }
       const parsed = parseApifyItems(items);
       // Same filters again on import (the regional only exists here: the robot cannot filter by it).
-      const [filters, regionalOf] = await Promise.all([getCollectFilters(), bairroRegionals()]);
-      const kept = parsed.listings.filter((l) => keepListing(l, filters, regionalOf));
+      // A home he follows always passes, whatever its price became.
+      const [filters, regionalOf, followed] = await Promise.all([getCollectFilters(), bairroRegionals(), followedAds()]);
+      const kept = parsed.listings.filter((l) => keepListing(l, filters, regionalOf) || followed.has(adKeyOf(l.url) ?? ""));
       const dropped = parsed.listings.length - kept.length;
       if (dropped) parsed.skipped["fora dos filtros"] = (parsed.skipped["fora dos filtros"] ?? 0) + dropped;
       parsed.listings = kept;
