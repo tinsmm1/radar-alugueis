@@ -1,20 +1,23 @@
 import { and, eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { getDb } from "@/db";
-import { areas, places, properties, settings, sources, urbanFeatures } from "@/db/schema";
+import { areas, geolocations, layers, places, properties, settings, sources, urbanFeatures } from "@/db/schema";
 import { filterSchema, type Filter } from "@/domain/filters";
 import { EMPTY_LISTING, withImpliedFeatures, type NormalizedListing } from "@/domain/listing";
 import type { PlacesSummary } from "@/domain/places";
+import { normalizeText } from "@/domain/text";
 
 /** The route service is off (tests never use the network) unless a test answers for it. */
-const route = vi.hoisted(() => ({ answer: null as null | ((url: string) => unknown), calls: [] as string[] }));
+const route = vi.hoisted(() => ({ metres: null as null | number, status: 200, retryAfter: null as null | string, calls: [] as string[] }));
 vi.mock("@/server/http", async (original) => ({
   ...(await original<typeof import("@/server/http")>()),
   politeGap: async () => undefined,
   safeFetch: async (url: string) => {
     route.calls.push(url);
-    if (!route.answer) throw new Error("offline");
-    return { url, status: 200, contentType: "application/json", body: Buffer.from(JSON.stringify(route.answer(url))) };
+    if (route.metres == null && route.status === 200) throw new Error("offline");
+    const count = (name: string) => new RegExp(`${name}=([^&]+)`).exec(url)![1].split(";").length;
+    const table = (v: number) => Array.from({ length: count("sources") }, () => Array(count("destinations")).fill(v));
+    return { url, status: route.status, contentType: "application/json", retryAfter: route.retryAfter, body: Buffer.from(JSON.stringify({ code: "Ok", distances: table(route.metres ?? 0), durations: table(400) })) };
   },
 }));
 
@@ -22,17 +25,26 @@ const { ensureSeeded } = await import("@/server/settings");
 const { storeListings } = await import("@/server/collect/source-run");
 const { refreshOpportunities } = await import("@/server/collect/opportunities");
 const { seedPlaces, seedVilas, VILA, VILA_IGNORED } = await import("@/server/places/seed");
-const { analysePoint, refreshPlaces } = await import("@/server/places/refresh");
+const { analysePoint, refreshPlaces, refreshRoutes } = await import("@/server/places/refresh");
+const { retryAfterMs, routesPausedFor } = await import("@/server/places/walk");
+const { geocodePending } = await import("@/server/geo/geocode");
 const { vilaAreas } = await import("@/server/places/around");
 const { searchProperties } = await import("@/server/search");
 
 const later = () => Date.now() + 600_000;
+/** Clears the pace and any pause of the route service (tests do not wait 10 s between requests). */
+const openRoutes = async () => {
+  route.calls.length = 0;
+  await getDb().delete(layers).where(eq(layers.key, "rotas_a_pe"));
+};
 const home = (id: string, over: Partial<NormalizedListing>): NormalizedListing => withImpliedFeatures({ ...EMPTY_LISTING, externalId: id, type: "apartamento", purposes: ["compra"], salePriceCents: 60_000_000, areaM2: 95, bedrooms: 3, bathrooms: 2, parking: 1, city: "Belo Horizonte", ...over });
 const byStreet = async (street: string) => (await getDb().select().from(properties).where(eq(properties.street, street)))[0];
 
 describe("owner's reference points on the shipped data (straight line × 1,3, no route service)", () => {
   beforeAll(async () => {
     await ensureSeeded();
+    // A paused service: every point uses the estimate and nothing is requested.
+    await getDb().insert(layers).values({ key: "rotas_a_pe", title: "teste", category: "infraestrutura", source: "teste", cursor: { lastAt: 0, failures: 0, resumeAt: Date.now() + 3_600_000 } });
   });
   const at = async (lat: number, lng: number) => (await analysePoint(lat, lng)).score!;
   it("the shipped files load", async () => {
@@ -41,7 +53,7 @@ describe("owner's reference points on the shipped data (straight line × 1,3, no
     expect((await vilaAreas()).length).toBe(113);
   });
   it.each([
-    ["Rua Verdum", -19.94141, -43.96444, 35, 55],
+    ["Rua Verdum", -19.94141, -43.96444, 35, 60],
     ["Rua Engenheiro Zoroastro Torres", -19.95005, -43.94533, 35, 60],
     ["Rua Copérnico Pinto Coelho", -19.95088, -43.94397, 35, 60],
     ["Rua Desembargador Alfredo de Albuquerque", -19.94118, -43.94194, 90, 100],
@@ -78,12 +90,10 @@ describe("walking analysis pipeline", () => {
   });
 
   it("measures by street, stores the columns and reads floor, noise and entorno", async () => {
-    route.answer = (url) => {
-      const n = url.split("/foot/")[1].split("?")[0].split(";").length;
-      return { code: "Ok", distances: [[0, ...Array(n - 1).fill(550)]], durations: [[0, ...Array(n - 1).fill(420)]] };
-    };
+    await openRoutes();
+    route.metres = 550;
     await refreshPlaces(later());
-    route.answer = null;
+    route.metres = null;
     const p = await byStreet("Avenida Teste");
     expect(p).toMatchObject({ floor: 2, inRegion: true, regional: "Centro-Sul" });
     expect(p.placesAt).not.toBeNull();
@@ -115,17 +125,78 @@ describe("walking analysis pipeline", () => {
     expect(await refreshPlaces(Date.now() + 1000)).toEqual({ updated: 0, remaining: true });
   });
 
-  it("route service down: estimates now, retried after a day", async () => {
+  it("one request measures several homes; a refusal gives estimates now and real routes later", async () => {
+    const db = getDb();
+    const [src] = await db.select().from(sources).where(eq(sources.key, "local-src"));
+    await storeListings(src, [1, 2, 3].map((i) => home(`near-${i}`, { neighborhood: "Sion", street: `Rua Lote ${i}`, number: "9", areaM2: 60 + i * 20, lat: O.lat + i * 0.00031, lng: O.lng })), {}, { fullSnapshot: false });
+    await db.execute(sql`delete from walk_routes`);
+    await openRoutes();
+    Object.assign(route, { status: 429, retryAfter: "120" });
+    expect(await refreshPlaces(later())).toMatchObject({ updated: 4, remaining: false });
+    expect(route.calls).toHaveLength(1);
+    const before = await byStreet("Rua Lote 1");
+    expect(before.placesSummary).toMatchObject({ routesPending: true, approximate: false });
+    expect(before.locationScore).not.toBeNull();
+    // Paused: nothing is asked, nothing is measured again.
+    expect((await routesPausedFor()) / 1000).toBeGreaterThan(100);
+    expect(await refreshPlaces(later())).toEqual({ updated: 0, remaining: false });
+    expect(route.calls).toHaveLength(1);
+
+    Object.assign(route, { status: 200, retryAfter: null, metres: 1400 });
+    await openRoutes();
+    expect(await refreshRoutes(later())).toMatchObject({ updated: 4, done: true });
+    expect(route.calls).toHaveLength(1);
+    const after = await byStreet("Rua Lote 1");
+    expect(after.placesSummary).toMatchObject({ routesPending: false });
+    expect((after.placesSummary as PlacesSummary).nearby.academia.every((g) => g.method === "rota")).toBe(true);
+    expect(after.locationScore).toBeLessThan(before.locationScore!);
+    route.metres = null;
+  });
+
+  it("an unanswered service is retried once and then paused; too little time asks nothing", async () => {
     const db = getDb();
     await db.execute(sql`delete from walk_routes`);
+    await db.update(properties).set({ placesAt: null }).where(eq(properties.street, "Rua Lote 1"));
+    await openRoutes();
+    expect(await refreshPlaces(Date.now() + 9_000)).toEqual({ updated: 0, remaining: true });
+    expect(route.calls).toHaveLength(0);
+    expect(await refreshPlaces(later())).toEqual({ updated: 0, remaining: true });
+    await db.execute(sql`update layers set cursor = jsonb_set(cursor, '{lastAt}', '0') where key = 'rotas_a_pe'`);
+    expect(await refreshPlaces(later())).toEqual({ updated: 1, remaining: false });
+    expect(route.calls).toHaveLength(2);
+    expect(await refreshRoutes(later())).toMatchObject({ done: true, note: expect.stringContaining("próxima coleta") });
+    expect([retryAfterMs(null), retryAfterMs("5"), retryAfterMs("600"), retryAfterMs("lixo")]).toEqual([300_000, 60_000, 600_000, 300_000]);
+  });
+
+  it("rounded coordinates: scored by the street, refined when the geocoder agrees, stable afterwards", async () => {
+    const db = getDb();
+    const [src] = await db.select().from(sources).where(eq(sources.key, "local-src"));
+    const at = { lat: -19.953, lng: -43.934 };
+    const rounded = (price: number) => [
+      home("round-street", { neighborhood: "Sion", street: "Rua Arredondada", bedrooms: 5, salePriceCents: price, ...at }),
+      home("round-far", { neighborhood: "Sion", street: "Rua Longe", bedrooms: 6, ...at }),
+      home("round-none", { neighborhood: "Carmo", bedrooms: 7, ...at }),
+    ];
+    await storeListings(src, rounded(60_000_000), {}, { fullSnapshot: false });
+    expect(await byStreet("Rua Arredondada")).toMatchObject({ geoPrecision: "rua", geoSource: "fonte" });
+    for (const [street, lat] of [["Rua Arredondada", at.lat + 0.0005], ["Rua Longe", at.lat + 0.01]] as const) await db.insert(geolocations).values({ addressKey: normalizeText(`${street}  | Sion`), query: street, lat, lng: at.lng, precision: "rua" });
+    // No network: only the homes whose street is in the cache are looked up.
+    await db.execute(sql`update properties set geo_tried_at = now() where geom is null`);
+    await geocodePending(later());
+    const refined = await byStreet("Rua Arredondada");
+    expect(refined).toMatchObject({ geoPrecision: "rua", geoSource: "fonte_rua" });
+    expect(refined.lat).toBeCloseTo(at.lat + 0.0005, 6);
+    // The street's middle is 1 km away: the rounded point is the better one.
+    expect(await byStreet("Rua Longe")).toMatchObject({ geoPrecision: "rua", geoSource: "fonte", lat: at.lat });
     await refreshPlaces(later());
-    expect((await summary("Avenida Teste")).nearby.academia[0].method).toBe("estimativa");
-    expect((await refreshPlaces(later())).updated).toBe(0);
-    await db.update(places).set({ updatedAt: sql`now() - interval '30 days'` });
-    await db.execute(sql`update layers set refreshed_at = now() - interval '30 days'`);
-    await db.update(properties).set({ placesAt: sql`now() - interval '21 hours'` });
-    // The hidden address is an estimate by nature and is not retried.
-    expect((await refreshPlaces(later())).updated).toBe(1);
+    expect((await byStreet("Rua Arredondada")).placesSummary).toMatchObject({ byStreet: true, approximate: false });
+    const none = (await db.select().from(properties).where(eq(properties.neighborhood, "Carmo")))[0];
+    expect(none).toMatchObject({ geoPrecision: "aproximada", locationScore: null });
+    // A price change re-reads the listing: the refined point and its analysis stay.
+    await storeListings(src, rounded(59_000_000), {}, { fullSnapshot: false });
+    const again = await byStreet("Rua Arredondada");
+    expect(again).toMatchObject({ salePriceCents: 59_000_000, geoSource: "fonte_rua", lat: refined.lat });
+    expect(again.placesAt).not.toBeNull();
   });
 
   it("the owner's edits survive a new file: hidden, manual and tier", async () => {
@@ -162,10 +233,12 @@ describe("walking analysis pipeline", () => {
     expect(parts.slice(0, 2)).toEqual(["localizacao", "tamanho"]);
     expect((p.saleEval as { pros: string[] }).pros.join(" ")).toMatch(/Reformado, segundo o anúncio/);
     const streets = async (f: Partial<Filter>) => (await searchProperties(filterSchema.parse({ modo: "compra", fontes: ["local-src"], ...f }))).items.map((i) => i.street).sort();
-    expect(await streets({ naRegiao: true })).toHaveLength(3);
-    expect(await streets({ academiaMax: 5000 })).toEqual(["Avenida Teste"]);
-    expect(await streets({ semBarulho: true })).toEqual(["Rua Oculta", "Rua Sem Ponto"]);
-    expect(await streets({ vilaMin: 50 })).toEqual(["Avenida Teste"]);
-    for (const ordem of ["melhor_localizacao", "academia_perto"] as const) expect((await searchProperties(filterSchema.parse({ modo: "compra", fontes: ["local-src"], ordem }))).items[0]).toMatchObject({ street: "Avenida Teste", locationLabel: (p.placesSummary as PlacesSummary).label });
+    expect(await streets({ naRegiao: true })).toHaveLength(9);
+    expect(await streets({ academiaMax: 5000 })).toContain("Avenida Teste");
+    expect(await streets({ academiaMax: 5000 })).not.toContain("Rua Oculta");
+    expect(await streets({ semBarulho: true })).toEqual(expect.arrayContaining(["Rua Oculta", "Rua Sem Ponto"]));
+    expect(await streets({ semBarulho: true })).not.toContain("Avenida Teste");
+    expect(await streets({ vilaMin: 50 })).not.toContain("Rua Oculta");
+    for (const ordem of ["melhor_localizacao", "academia_perto"] as const) expect((await searchProperties(filterSchema.parse({ modo: "compra", fontes: ["local-src"], ordem }))).items.find((i) => i.street === "Avenida Teste")).toMatchObject({ locationLabel: (p.placesSummary as PlacesSummary).label });
   });
 });

@@ -15,6 +15,7 @@ const STAGE_LABEL: Record<string, string> = {
   deslocamento: "calculando deslocamentos até o trabalho",
   oportunidades: "calculando oportunidades",
   notificar: "enviando notificações",
+  rotas: "completando as rotas a pé",
   retencao: "aplicando retenção",
   concluido: "concluída",
 };

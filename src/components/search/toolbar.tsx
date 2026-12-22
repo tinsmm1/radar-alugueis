@@ -38,6 +38,8 @@ function PresetChips({ noParking }: { noParking: number }) {
     f.semVaga
       ? { key: "vagas", text: "Vaga não informada", on: true, set: () => update({ semVaga: false, vagasMin: PRESET.vagasMin }) }
       : { key: "vagas", text: `${f.vagasMin ?? PRESET.vagasMin}+ vagas`, on: f.vagasMin != null, set: (on: boolean) => update({ vagasMin: on ? PRESET.vagasMin : undefined }) },
+    // Only orders the list: 2-bedroom homes that nothing makes up for go to the end.
+    ...((f.quartosMin ?? 0) < 3 ? [{ key: "compensa", text: "2 quartos só se compensar", on: f.quartosCompensam, set: (on: boolean) => update({ quartosCompensam: on }) }] : []),
   ];
   return (
     <div className="flex w-full flex-wrap items-center gap-1.5 text-xs">

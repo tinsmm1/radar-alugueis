@@ -86,13 +86,16 @@ export type Filter = z.infer<typeof filterSchema>;
 export const EMPTY_FILTER: Filter = filterSchema.parse({});
 
 /**
- * What the owner always wants: R$ 450.000 to 700.000, 2+ bedrooms and 2+ parking spaces. It applies wherever the URL (or a
+ * What the owner always wants: R$ 450.000 to 700.000, 2+ bedrooms and 2+ parking spaces, with
+ * 2-bedroom homes that nothing makes up for at the end. It applies wherever the URL (or a
  * saved search) says nothing about them; "0" in the URL means the owner removed the criterion.
  */
 export const PRESET = { precoMin: 450_000, precoMax: 700_000, quartosMin: 2, vagasMin: 2 } as const;
 const PRESET_KEYS = Object.keys(PRESET) as Array<keyof typeof PRESET>;
+/** On/off criteria of the preset, on unless the URL says 0. */
+const PRESET_FLAGS = ["quartosCompensam"] as const;
 /** Starting point of every search and of "Limpar tudo". */
-export const PRESET_FILTER: Filter = { ...EMPTY_FILTER, ...PRESET };
+export const PRESET_FILTER: Filter = { ...EMPTY_FILTER, ...PRESET, quartosCompensam: true };
 
 const LISTS = ["bairros", "regionais", "tipos", "caracteristicas", "fontes"] as const;
 const NUMBERS = [
@@ -139,6 +142,7 @@ function withPreset(f: Filter, params: Params): Filter {
     if (params.get(k) === "0") delete out[k];
     else out[k] ??= PRESET[k];
   }
+  for (const k of PRESET_FLAGS) out[k] = params.get(k) !== "0";
   return out;
 }
 
@@ -156,7 +160,11 @@ export function filterToParams(f: Filter): URLSearchParams {
       if ((f[k] || 0) !== preset[k]) p.set(k, String(f[k] || 0));
     } else if (f[k] != null) p.set(k, String(f[k]));
   }
-  for (const k of FLAGS) if (f[k]) p.set(k, "1");
+  for (const k of FLAGS) {
+    if ((PRESET_FLAGS as readonly string[]).includes(k)) {
+      if (!f[k]) p.set(k, "0");
+    } else if (f[k]) p.set(k, "1");
+  }
   return p;
 }
 

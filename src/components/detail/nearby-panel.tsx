@@ -65,6 +65,11 @@ export function NearbyPanel({ summary, origin }: { summary: PlacesSummary | null
           <Info className="mt-0.5 size-4 shrink-0" />A fonte não informa o endereço exato. As distâncias partem do centro do bairro ou de um ponto aproximado: servem só como ideia e não entram na nota.
         </p>
       )}
+      {(summary.byStreet || summary.routesPending) && (
+        <p className="flex gap-2 rounded-lg bg-muted/50 p-2.5 text-xs text-muted-foreground">
+          <Info className="mt-0.5 size-3.5 shrink-0" />{[summary.byStreet && "Posição aproximada pela rua: as distâncias podem variar cerca de 70 m.", summary.routesPending && "Parte das distâncias ainda é estimativa; as rotas reais entram assim que o serviço responder."].filter(Boolean).join(" ")}
+        </p>
+      )}
       {all.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-2">
           {PLACE_KINDS.map((k) => {

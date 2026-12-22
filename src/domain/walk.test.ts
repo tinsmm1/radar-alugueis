@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlaceKind } from "./places";
-import { groupNearby, MAX_CANDIDATES, parseOsrmTable, selectCandidates, toNearby, type PlacePoint } from "./walk";
+import { byNeighbourhood, groupNearby, MAX_CANDIDATES, parseOsrmTable, planTables, selectCandidates, toNearby, type PlacePoint } from "./walk";
 
 const origin = { lat: -19.94, lng: -43.94 };
 /** A place about `m` metres north of the origin. */
@@ -42,9 +42,23 @@ describe("walk results", () => {
     expect(groupNearby(items).academia.map((p) => p.id)).toEqual([0, 1, 2, 3, 99]);
   });
   it("reads the OSRM table and rejects malformed answers", () => {
-    expect(parseOsrmTable({ code: "Ok", distances: [[0, 420.4, null]], durations: [[0, 300, null]] }, 2)).toEqual([{ distanceM: 420, durationS: 300 }, null]);
-    expect(parseOsrmTable({ code: "Ok", distances: [[0, 1]], durations: [[0, 1]] }, 2)).toBeNull();
-    expect(parseOsrmTable({ code: "InvalidQuery" }, 1)).toBeNull();
-    expect(parseOsrmTable(null, 1)).toBeNull();
+    expect(parseOsrmTable({ code: "Ok", distances: [[420.4, null], [10, 20]], durations: [[300, null], [8, 15]] }, 2, 2)).toEqual([[{ distanceM: 420, durationS: 300 }, null], [{ distanceM: 10, durationS: 8 }, { distanceM: 20, durationS: 15 }]]);
+    expect(parseOsrmTable({ code: "Ok", distances: [[1]], durations: [[1]] }, 1, 2)).toBeNull();
+    expect(parseOsrmTable({ code: "InvalidQuery" }, 1, 1)).toBeNull();
+    expect(parseOsrmTable(null, 1, 1)).toBeNull();
+  });
+});
+
+describe("batched requests", () => {
+  const home = (origin: string, ...missing: string[]) => ({ origin, missing });
+  it("shares places among neighbours and never passes the limit", () => {
+    const plans = planTables([home("a", "1", "2"), home("b", "2", "3"), home("b", "3"), home("c", "8", "9")], 6);
+    expect(plans.map((p) => [p.origins, p.targets])).toEqual([[["a", "b"], ["1", "2", "3"]], [["c"], ["8", "9"]]]);
+    expect(plans.flatMap((p) => p.homes)).toHaveLength(4);
+    expect(planTables([])).toEqual([]);
+  });
+  it("orders homes by neighbourhood", () => {
+    const list = [{ lat: -19.94, lng: -43.94 }, { lat: -19.98, lng: -43.97 }, { lat: -19.9401, lng: -43.9401 }];
+    expect([...list].sort(byNeighbourhood).map((p) => p.lat)).toEqual([-19.98, -19.94, -19.9401]);
   });
 });

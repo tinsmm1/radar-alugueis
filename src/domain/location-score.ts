@@ -13,13 +13,14 @@ import { WALK_LIMIT_M, type LocationLabel, type AreaSize, type BusStops, type Ne
 export const POINTS = { academia: 35, entorno: 35, supermercado: 10, drogaria: 8, extra: 6, barulho: 3, onibus: 3 } as const;
 
 /**
- * Entorno thresholds in one place (calibrated with the owner): an area scores 0 up to `zeroM` and
- * 100 from `fullM` on. Small enclaves reach less far than the large aglomerados.
+ * Entorno thresholds in one place (calibrated with the owner): only the really large areas weigh in
+ * full. `worst` is the score right beside an area, `zeroM` the distance up to which it holds and
+ * `fullM` where the area stops counting. Small enclaves (under 1 ha) never count.
  */
-export const SURROUNDINGS: Record<AreaSize, { belowM2: number; zeroM: number; fullM: number }> = {
-  pequena: { belowM2: 10_000, zeroM: 50, fullM: 250 },
-  média: { belowM2: 50_000, zeroM: 100, fullM: 450 },
-  grande: { belowM2: Infinity, zeroM: 100, fullM: 700 },
+export const SURROUNDINGS: Record<AreaSize, { belowM2: number; zeroM: number; fullM: number; worst: number }> = {
+  pequena: { belowM2: 10_000, zeroM: 0, fullM: 0, worst: 100 },
+  média: { belowM2: 100_000, zeroM: 100, fullM: 300, worst: 75 },
+  grande: { belowM2: Infinity, zeroM: 100, fullM: 500, worst: 0 },
 };
 /** Minimum entorno score for the labels "excelente" and "boa". */
 export const EXCELLENT_AROUND = 60;
@@ -55,13 +56,15 @@ export function sizeOfArea(areaM2: number, grouped: boolean): AreaSize {
 }
 
 export function surroundingsScore(distanceM: number, size: AreaSize): number {
-  const { zeroM, fullM } = SURROUNDINGS[size];
-  return Math.round(100 * Math.max(0, Math.min(1, (distanceM - zeroM) / (fullM - zeroM))));
+  const { zeroM, fullM, worst } = SURROUNDINGS[size];
+  if (distanceM >= fullM) return 100;
+  return Math.round(worst + (100 - worst) * Math.max(0, (distanceM - zeroM) / (fullM - zeroM)));
 }
 
-/** The area with the lowest score decides (the nearest one on a tie); null without any area. */
+/** The area with the lowest score decides (the nearest one on a tie); small enclaves only when there is nothing else. */
 export function decisiveArea(areas: ReadonlyArray<Omit<Surroundings, "score">>): Surroundings | null {
-  const scored = areas.map((a) => ({ distanceM: a.distanceM, name: a.name, size: a.size, score: surroundingsScore(a.distanceM, a.size) }));
+  const relevant = areas.filter((a) => a.size !== "pequena");
+  const scored = (relevant.length ? relevant : areas).map((a) => ({ distanceM: a.distanceM, name: a.name, size: a.size, score: surroundingsScore(a.distanceM, a.size) }));
   return scored.sort((a, b) => a.score - b.score || a.distanceM - b.distanceM)[0] ?? null;
 }
 

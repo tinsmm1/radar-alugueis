@@ -54,6 +54,10 @@ export type PlacesSummary = {
   label: LocationLabel | null;
   /** The property's position is only the bairro or an approximate point: distances are not reliable. */
   approximate: boolean;
+  /** The source rounds the position (about 70 m off): the point is the street, not the building. */
+  byStreet?: boolean;
+  /** Some walks are still estimates because the route service has not answered yet; they are replaced later. */
+  routesPending?: boolean;
   /** Null (or absent in older rows) when approximate or without the layer: neutral, never good news. */
   surroundings?: Surroundings | null;
   /** Null (or absent) when approximate or without road data: neutral. */

@@ -65,9 +65,9 @@ export function OpportunityBadges({ data, max = 2 }: { data: unknown; max?: numb
 export function PrecisionBadge({ precision }: { precision: string | null }) {
   if (precision === "exata") return null;
   return (
-    <span className={cn(pill, "bg-muted text-muted-foreground ring-border")} title="A posição no mapa é aproximada (centro do bairro ou endereço oculto pela fonte)">
+    <span className={cn(pill, "bg-muted text-muted-foreground ring-border")} title={precision === "rua" ? "A fonte não informa o ponto exato: a posição é a da rua, com erro de cerca de 70 m" : "A posição no mapa é aproximada (centro do bairro ou endereço oculto pela fonte)"}>
       <MapPin className="size-3" aria-hidden />
-      {precision ? "Local aproximado" : "Sem localização"}
+      {precision === "rua" ? "Posição aproximada pela rua" : precision ? "Local aproximado" : "Sem localização"}
     </span>
   );
 }

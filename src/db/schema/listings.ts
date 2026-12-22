@@ -54,7 +54,7 @@ export const properties = pgTable(
     geom: pointGeometry("geom"),
     lat: doublePrecision("lat"),
     lng: doublePrecision("lng"),
-    /** exata | rua | bairro | aproximada */
+    /** exata | rua | bairro | aproximada (rua also for points the source rounded, src/domain/geo.ts isRounded). */
     geoPrecision: text("geo_precision"),
     geoSource: text("geo_source"),
     geoTriedAt: timestamp("geo_tried_at", { withTimezone: true }),

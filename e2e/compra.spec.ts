@@ -20,6 +20,7 @@ test("preset: price range, 2+ bedrooms and 2+ spaces as removable chips; Limpar 
   await page.getByRole("complementary", { name: "Filtros" }).getByRole("button", { name: "Limpar tudo" }).click();
   await expect(page).toHaveURL(/\/buscar$/);
   await expect(page.getByRole("button", { name: "Remover 2+ vagas" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remover 2 quartos só se compensar" })).toBeVisible();
   const three = page.getByRole("button", { name: "Só 3 quartos ou mais" });
   await three.click();
   await expect(page).toHaveURL(/quartosMin=3/);

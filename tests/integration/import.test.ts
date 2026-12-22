@@ -42,7 +42,7 @@ describe("bringing properties in", () => {
     const r = await importFavorites({ folder: visitar, items: [item("2928330430", { page: htmlToSnapshot(html, zapUrl("2928330430")) }), item("5000000001", { tag: "Alugar", price: "R$ 3.000" }), item("5000000003", { price: "Sob consulta" })] });
     expect(r).toMatchObject({ accepted: ["2928330430"], created: 1, tracked: 1, excluded: [{ id: "5000000001", reason: "é anúncio de aluguel" }, { id: "5000000003", reason: "sem preço de venda no anúncio" }] });
     const { p, t } = await property("2928330430");
-    expect(p).toMatchObject({ forSale: true, forRent: false, salePriceCents: 69_000_000, geoPrecision: "aproximada", geoSource: "fonte", lat: -19.97 });
+    expect(p).toMatchObject({ forSale: true, forRent: false, salePriceCents: 69_000_000, geoPrecision: "rua", geoSource: "fonte", lat: -19.97 });
     expect(t).toMatchObject({ stage: "quero_visitar", folder: "Visitar" });
   });
 

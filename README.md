@@ -61,7 +61,7 @@
 | **Início** | Novos na sua região desde ontem e na semana (3 quartos ou mais primeiro), 2 quartos que compensam, reduções nos imóveis que você acompanha e o andamento da procura. |
 | **Meus imóveis e Agenda** | Etapas da procura, notas, checklist e visitas. O que você importou fica aqui mesmo fora dos critérios, com o selo "1 vaga" quando for o caso. |
 | **Importar** | Favoritos do ZAP com um clique, link colado, planilha ou cadastro à mão. |
-| **Buscar** | Começa nos seus critérios (**R$ 450 mil a R$ 700 mil, 2 quartos ou mais, 2 vagas ou mais**), que aparecem como etiquetas removíveis; "Limpar tudo" volta a eles. Lista e mapa sincronizados. |
+| **Buscar** | Começa nos seus critérios (**R$ 450 mil a R$ 700 mil, 2 quartos ou mais, 2 vagas ou mais**), que aparecem como etiquetas removíveis, e deixa no fim os de 2 quartos que não compensam; "Limpar tudo" volta a eles. Lista e mapa sincronizados. |
 | **Imóvel** | **Avaliação do Radar** (nota A a E com pontos fortes e de atenção), **acompanhar preço com preço-alvo**, imóveis parecidos, atalhos para o bairro, o comparador e um alerta de parecidos; galeria, descrição original, ficha completa, **custo à vista**, preço por m², todas as fontes com link, histórico de preços, possíveis duplicatas e a **análise da localização**. |
 | **Oportunidades** | **Melhores avaliados** (nota B ou melhor), preço reduzido, **abaixo dos comparáveis**, recém-publicados e menor preço por m². |
 | **Bairros** | Ranking dos **melhores locais** (risco e serviços, sem depender do preço) e das **melhores ofertas**; preço mediano, oferta, infraestrutura num raio de 1 km, transporte e parcela de imóveis em área suscetível, para cada bairro e regional. |
