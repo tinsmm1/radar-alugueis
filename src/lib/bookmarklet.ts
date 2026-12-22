@@ -160,7 +160,6 @@ const SOURCE = String.raw`
     var h = sec && sec.querySelector("h1,h2,h3");
     return !!h && !li.contains(h) && /recomend|semelhant|parecid|sugest/i.test(h.textContent);
   }
-  // Cards that could not be identified: the reading is then never called complete.
   var missed = 0;
   function cards() {
     var out = [];
