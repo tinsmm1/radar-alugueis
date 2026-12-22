@@ -2,12 +2,12 @@ import "server-only";
 import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { geolocations, listings, properties } from "@/db/schema";
-import { BH_BBOX, insideBh, RMBH_BBOX } from "@/domain/geo";
+import { BH_BBOX, haversine, insideBh, RMBH_BBOX } from "@/domain/geo";
 import { normalizeText } from "@/domain/text";
 import { optionalEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { politeGap, safeFetch, USER_AGENT_BASE } from "../http";
-import { assignRegionals } from "../collect/properties";
+import { assignRegionals, REFINED, REFINE_MAX_M } from "../collect/properties";
 
 const NOMINATIM = "https://nominatim.openstreetmap.org/search";
 const RETRY_DAYS = 30;
@@ -85,28 +85,47 @@ export async function geocodeAddress(input: { street: string | null; number: str
   return hit;
 }
 
-/** Locates properties without coordinates, best first; stops at the budget. Returns how many were tried. */
+/** Positions rounded by the source (~70 m off) are the street, not the building; without a street they are only approximate. */
+async function markRounded(): Promise<void> {
+  const target = sql`case when nullif(trim(street), '') is null then 'aproximada' else 'rua' end`;
+  const whole = (col: string) => sql`abs(${sql.raw(col)} * 1000 - round(${sql.raw(col)} * 1000)) < 1e-4`;
+  await getDb().execute(sql`
+    update properties set geo_precision = ${target}, geo_tried_at = null, places_at = null, analyzed_at = null
+    where geo_source = 'fonte' and lat is not null and ${whole("lat")} and ${whole("lng")} and geo_precision is distinct from ${target}`);
+}
+
+/** On the street itself (house or street) and consistent with the rounded point: better than it. */
+const STREET_MAX_M = 100;
+function refinedPoint(p: { lat: number | null; lng: number | null }, hit: Hit | null): Hit | null {
+  if (!hit || hit.precision === "bairro" || p.lat == null || p.lng == null) return null;
+  return haversine(p.lat, p.lng, hit.lat, hit.lng) <= (hit.precision === "exata" ? REFINE_MAX_M : STREET_MAX_M) ? hit : null;
+}
+
+/** Locates properties without coordinates and refines rounded ones with their street, unlocated first; stops at the budget. Returns how many were tried. */
 export async function geocodePending(deadline: number, max = 40): Promise<{ tried: number; located: number; remaining: boolean }> {
   const db = getDb();
+  await markRounded();
   const retry = sql`now() - make_interval(days => ${RETRY_DAYS})`;
   const pending = await db
-    .select({ id: properties.id, street: properties.street, number: properties.number, neighborhood: properties.neighborhood })
+    .select({ id: properties.id, street: properties.street, number: properties.number, neighborhood: properties.neighborhood, lat: properties.lat, lng: properties.lng })
     .from(properties)
-    .where(and(isNull(properties.geom), or(isNull(properties.geoTriedAt), lt(properties.geoTriedAt, retry)), sql`${properties.status} <> 'indisponivel'`))
-    .orderBy(sql`${properties.firstSeenAt} desc`)
+    .where(and(or(and(isNull(properties.geom), or(isNull(properties.geoTriedAt), lt(properties.geoTriedAt, retry))), and(eq(properties.geoSource, "fonte"), eq(properties.geoPrecision, "rua"), isNull(properties.geoTriedAt))), sql`${properties.status} <> 'indisponivel'`))
+    .orderBy(sql`(${properties.geom} is null) desc`, sql`${properties.firstSeenAt} desc`)
     .limit(max + 1);
   let tried = 0;
   let located = 0;
   const done: number[] = [];
   for (const p of pending.slice(0, max)) {
     if (Date.now() > deadline - 3_000) break;
-    const hit = await geocodeAddress(p);
-    if (hit === undefined) break; // geocoder unavailable: try again next run
+    const found = await geocodeAddress(p);
+    if (found === undefined) break; // geocoder unavailable: try again next run
     tried++;
+    const refining = p.lat != null;
+    const hit = refining ? refinedPoint(p, found) : found;
     if (hit) {
       located++;
       done.push(p.id);
-      await db.update(properties).set({ lat: hit.lat, lng: hit.lng, geom: sql`ST_SetSRID(ST_MakePoint(${hit.lng}, ${hit.lat}), 4326)`, geoPrecision: hit.precision, geoSource: hit.precision === "bairro" ? "bairro" : "nominatim", geoTriedAt: new Date(), analyzedAt: null, commuteAt: null, placesAt: null }).where(eq(properties.id, p.id));
+      await db.update(properties).set({ lat: hit.lat, lng: hit.lng, geom: sql`ST_SetSRID(ST_MakePoint(${hit.lng}, ${hit.lat}), 4326)`, geoPrecision: hit.precision, geoSource: refining ? REFINED : hit.precision === "bairro" ? "bairro" : "nominatim", geoTriedAt: new Date(), analyzedAt: null, commuteAt: null, placesAt: null }).where(eq(properties.id, p.id));
     } else {
       await db.update(properties).set({ geoTriedAt: new Date() }).where(eq(properties.id, p.id));
     }
