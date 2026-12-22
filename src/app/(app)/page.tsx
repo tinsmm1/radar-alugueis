@@ -13,6 +13,7 @@ import { facets, searchProperties } from "@/server/search";
 import { requireAuth } from "@/auth/session";
 import { redirect } from "next/navigation";
 import { currentMode } from "@/server/mode";
+import { PriceDropBanner } from "@/components/follow/price-drop-banner";
 import { HuntSummary } from "@/components/tracking/hunt-summary";
 
 export const metadata = { title: "Buscar imóveis" };
@@ -49,6 +50,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/">) {
       </aside>
       <div className="min-w-0 flex-1">
         <div className="space-y-3 border-b bg-gradient-to-b from-accent/50 to-background px-4 pt-4 pb-3 lg:px-6">
+          <PriceDropBanner />
           {welcome && (
             <div className="flex items-start gap-3 rounded-xl border border-primary/20 bg-card p-3 text-sm">
               <PartyPopper className="mt-0.5 size-4 shrink-0 text-primary" />

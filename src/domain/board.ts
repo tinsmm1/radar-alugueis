@@ -1,5 +1,6 @@
 import type { BrokerItem } from "./broker";
 import { WALK_LIMIT_M, type LocationLabel } from "./places";
+import { hasDropped, type PriceFollow } from "./price-follow";
 import { normalizeText } from "./text";
 import type { Condition, TrackStage } from "./tracking";
 
@@ -27,10 +28,12 @@ export type BoardItem = BrokerItem & {
   /** Metres to the nearest vila or favela; null = not analysed. */
   surroundingsM: number | null;
   nextVisit: { id: number; at: Date } | null;
+  /** Price since he started following. */
+  follow?: PriceFollow | null;
 };
 
-export type BoardFilter = { regional: string; bairro: string; areaMin: number | null; priceMax: number | null; gymOnFoot: boolean; surroundingsMin: number | null };
-export const EMPTY_BOARD_FILTER: BoardFilter = { regional: "", bairro: "", areaMin: null, priceMax: null, gymOnFoot: false, surroundingsMin: null };
+export type BoardFilter = { regional: string; bairro: string; areaMin: number | null; priceMax: number | null; gymOnFoot: boolean; surroundingsMin: number | null; dropped: boolean };
+export const EMPTY_BOARD_FILTER: BoardFilter = { regional: "", bairro: "", areaMin: null, priceMax: null, gymOnFoot: false, surroundingsMin: null, dropped: false };
 
 /** A limit never lets an unknown value pass: "até R$ 600 mil" hides a home without a price. */
 export function matchesBoard(i: BoardItem, f: BoardFilter): boolean {
@@ -40,6 +43,7 @@ export function matchesBoard(i: BoardItem, f: BoardFilter): boolean {
   if (f.priceMax != null && (i.salePriceCents == null || i.salePriceCents > f.priceMax * 100)) return false;
   if (f.gymOnFoot && (i.gymWalkM == null || i.gymWalkM > WALK_LIMIT_M)) return false;
   if (f.surroundingsMin != null && (i.surroundingsM == null || i.surroundingsM < f.surroundingsMin)) return false;
+  if (f.dropped && !hasDropped(i.follow)) return false;
   return true;
 }
 

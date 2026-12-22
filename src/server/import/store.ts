@@ -40,6 +40,8 @@ export async function startTracking(items: Array<{ propertyId: number; stage: Tr
     if (!cur || STAGES.indexOf(i.stage) > STAGES.indexOf(cur.stage)) best.set(i.propertyId, i);
   }
   if (!best.size) return 0;
-  const rows = await getDb().insert(propertyTracking).values([...best.values()]).onConflictDoNothing({ target: propertyTracking.propertyId }).returning({ id: propertyTracking.propertyId });
+  // Same clock as the price history, so the price just stored is the starting one.
+  const now = new Date();
+  const rows = await getDb().insert(propertyTracking).values([...best.values()].map((i) => ({ ...i, createdAt: now }))).onConflictDoNothing({ target: propertyTracking.propertyId }).returning({ id: propertyTracking.propertyId });
   return rows.length;
 }

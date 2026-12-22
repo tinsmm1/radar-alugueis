@@ -38,6 +38,7 @@ import type { CommuteSummary } from "@/domain/commute";
 import { locatedWorkplaces } from "@/domain/profile";
 import { quickCommute } from "@/server/commute/refresh";
 import { getProfile } from "@/server/profile";
+import { FollowPrice } from "@/components/follow/follow-price";
 import { TrackingPanel } from "@/components/tracking/tracking-panel";
 import { trackingFor } from "@/server/tracking/queries";
 
@@ -126,6 +127,8 @@ export default async function PropertyPage({ params, searchParams }: PageProps<"
           {[address ?? "Endereço não divulgado pela fonte (localização aproximada)", p.neighborhood, p.regional && `Regional ${p.regional}`, "Belo Horizonte"].filter(Boolean).join(" · ")}
         </p>
       </header>
+
+      <FollowPrice propertyId={p.id} />
 
       <TrackingPanel propertyId={p.id} title={title} data={await trackingFor(p.id)} />
 
