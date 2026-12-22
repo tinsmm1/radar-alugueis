@@ -66,3 +66,36 @@ describe("apifyTaskId", () => {
     expect(apifyTaskId("../../etc")).toBeNull();
   });
 });
+
+describe("bulk robots", () => {
+  const omkar = {
+    id: "2745612345", link: "https://www.zapimoveis.com.br/imovel/venda-apartamento-3-quartos-buritis-id-2745612345/", title: "Apartamento com 3 quartos à venda, 95m²", business: "sale", property_type: "apartment",
+    price: 620000, condo_fee_monthly: 650, iptu: 2400, iptu_period: "yearly", usable_area_m2: 95, bedrooms: 3, bathrooms: 2, suites: 1, parking_spaces: 2, amenities: ["POOL", "GYM"], street: "Rua Exemplo", number: "83",
+    neighborhood: "Buritis", city: "Belo Horizonte", state: "MG", zip_code: "30575000", latitude: -19.976, longitude: -43.969, photo: "https://img/1.jpg", advertiser_name: "Imobiliária Exemplo", advertiser_license_number: "7357-J",
+    advertiser_whatsapp: "31999990000", advertiser_phones: ["3133330000"], floor: 4, building_floors: 12, created_at: "2026-06-05T05:51:48Z", updated_at: "2026-12-02T17:36:38Z", search_input: "Buritis, Belo Horizonte",
+  };
+  it("omkar: flat snake_case fields; the payload keeps dates and floors, never contacts or CRECI", () => {
+    const { listings, raws, skipped } = parseApifyItems([omkar]);
+    expect(skipped).toEqual({});
+    expect(listings[0]).toMatchObject({
+      externalId: "2745612345", url: omkar.link, type: "apartamento", salePriceCents: 62_000_000, condoCents: 65_000, iptuCents: 240_000, iptuPeriod: "anual", areaM2: 95, bedrooms: 3, suites: 1, bathrooms: 2, parking: 2,
+      neighborhood: "Buritis", city: "Belo Horizonte", street: "Rua Exemplo", lat: -19.976, lng: -43.969, addressHidden: false, photos: ["https://img/1.jpg"], advertiserName: "Imobiliária Exemplo",
+    });
+    expect(raws["2745612345"]).toMatchObject({ floor: 4, building_floors: 12, created_at: omkar.created_at, updated_at: omkar.updated_at });
+    expect(JSON.stringify([listings, raws])).not.toMatch(/7357|31999990000|3133330000/);
+  });
+  it("omkar: address_ prefixed coordinates", () => {
+    const { latitude: lat, longitude: lng, ...rest } = omkar;
+    expect(parseApifyItems([{ ...rest, address_latitude: lat, address_longitude: lng }]).listings[0]).toMatchObject({ lat, lng });
+  });
+  it("dadocerto: camelCase, monthly IPTU and approximate location", () => {
+    const { listings } = parseApifyItems([
+      { listingId: "99", url: "https://www.zapimoveis.com.br/imovel/99/", transaction: "sale", propertyType: "penthouse", price: 690000, condoFee: 500, iptu: 180, areaM2: 120, bedrooms: 3, parkingSpaces: 2, neighbourhood: "Sion", city: "Belo Horizonte", latitude: -19.95, longitude: -43.93, locationApproximate: true, images: ["https://img/9.jpg"], advertiserCreci: "J-1" },
+    ]);
+    expect(listings[0]).toMatchObject({ externalId: "99", type: "cobertura", condoCents: 50_000, iptuCents: 18_000, iptuPeriod: "mensal", areaM2: 120, neighborhood: "Sion", addressHidden: true, photos: ["https://img/9.jpg"] });
+  });
+  it("ninja: without an id field, the id in the link is the key", () => {
+    const { listings } = parseApifyItems([{ title: "Apartamento 3 quartos", url: "https://www.zapimoveis.com.br/imovel/venda-apartamento-id-2700000001/", business: "SALE", price: 500000, monthlyCondoFee: 400, yearlyIptu: 1200, usableArea: 80, bedrooms: 3, parkingSpaces: 2, propertyType: "APARTMENT", neighborhood: "Prado", city: "Belo Horizonte", advertiser: "Imob" }]);
+    expect(listings[0]).toMatchObject({ externalId: "2700000001", iptuCents: 120_000, iptuPeriod: "anual", advertiserName: "Imob" });
+  });
+});

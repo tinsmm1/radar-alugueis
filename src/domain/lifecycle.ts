@@ -3,7 +3,7 @@ export type ListingStatus = "ativo" | "possivelmente_indisponivel" | "indisponiv
 
 export const STATUS_LABEL: Record<ListingStatus, string> = {
   ativo: "Disponível",
-  possivelmente_indisponivel: "Possivelmente indisponível",
+  possivelmente_indisponivel: "Fora da faixa ou removido, conferir",
   indisponivel: "Indisponível",
 };
 

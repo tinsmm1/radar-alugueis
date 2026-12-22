@@ -171,7 +171,7 @@ describe("Apify robot, sales only", () => {
         return reply({ data: { id: "run" } }, 201);
       }
       if (url.includes("/builds/default")) return schema ? reply({ data: schema }) : reply({ error: "x" }, 404);
-      if (url.includes("/users/me/limits")) return reply({ data: { current: { monthlyUsageUsd: 0 }, limits: { maxMonthlyUsageUsd: 5 }, monthlyUsageCycle: { endAt: new Date(Date.now() + 10 * 86_400_000).toISOString() } } });
+      if (url.includes("/users/me/limits")) return reply({ data: { current: { monthlyUsageUsd: 0 }, limits: { maxMonthlyUsageUsd: 5 }, monthlyUsageCycle: { endAt: new Date(Date.now() + 10 * 86_400_000 - 60_000).toISOString() } } });
       if (url.includes("/acts/robo")) return reply({ data: { pricingInfos: [{ pricingModel: "PRICE_PER_DATASET_ITEM", pricePerUnitUsd: 0.002 }] } });
       if (url.includes("/runs/last/dataset")) return reply(items);
       if (url.includes("/runs/last")) return reply({ data: { status: "SUCCEEDED", startedAt: "2026-01-01T00:00:00Z" } });

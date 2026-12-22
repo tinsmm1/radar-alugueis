@@ -6,7 +6,7 @@ import { filterFromParams } from "@/domain/filters";
 import type { ListingEvent } from "../collect/ingest";
 import { matchingIds } from "../search";
 
-export type NotificationKind = "novo" | "baixa_preco" | "preco_alvo" | "perfil" | "carregador" | "indisponivel" | "voltou" | "fonte_falhou";
+export type NotificationKind = "novo" | "baixa_preco" | "preco_alvo" | "perfil" | "carregador" | "indisponivel" | "conferir" | "voltou" | "fonte_falhou";
 
 export const KIND_LABEL: Record<NotificationKind, string> = {
   novo: "Novo imóvel na sua busca",
@@ -15,6 +15,7 @@ export const KIND_LABEL: Record<NotificationKind, string> = {
   perfil: "Oportunidade para o seu perfil",
   carregador: "⚡ Imóvel com carregador de carro elétrico",
   indisponivel: "Ficou indisponível",
+  conferir: "Fora da faixa ou removido, conferir",
   voltou: "Voltou a ser anunciado",
   fonte_falhou: "Fonte com falha",
 };
@@ -64,7 +65,7 @@ export async function notificationsFor(events: ListingEvent[], opened: number[] 
   for (const pid of drops?.propertyIds ?? []) {
     if (followed.has(pid)) values.push({ kind: "baixa_preco", propertyId: pid, dedupKey: `baixa_preco:compra:${pid}:fav:${day()}`, payload: { favorite: true, mode: "compra", dropBp: drops?.drop.get(pid) ?? null } });
   }
-  for (const kind of ["indisponivel", "voltou"] as const) {
+  for (const kind of ["indisponivel", "conferir", "voltou"] as const) {
     for (const pid of byKey.get(kind)?.propertyIds ?? []) {
       if (followed.has(pid)) values.push({ kind, propertyId: pid, dedupKey: `${kind}:${pid}:fav:${day()}`, payload: { favorite: true, mode: "compra" } });
     }

@@ -192,8 +192,9 @@ export function planCollect(ctx: PlanContext): CollectPlan {
   const dailyDue = covered.every((d) => days(d, now) * 24 >= HOURS_BETWEEN_DAILY);
   let waiting = "";
   if (due) {
-    // With a robot that reports price changes daily, a later sweep only helps when it is complete.
-    const worthIt = !due.isNew || due.sweep.seed || !actor.tracksPrices || fullUsd(due.sweep.pending) <= sweepUsd;
+    // With a robot that reports price changes daily, a later sweep only helps when it is complete;
+    // with the others, half of the region already refreshes prices.
+    const worthIt = !due.isNew || due.sweep.seed || fullUsd(due.sweep.pending) * (actor.tracksPrices ? 1 : 0.5) <= sweepUsd;
     const plan = worthIt ? lotRun(due, "varredura", sweepUsd) : null;
     if (plan) return plan;
     waiting = worthIt ? " A varredura continua quando houver crédito." : " A próxima varredura completa espera o próximo ciclo, por falta de crédito neste.";

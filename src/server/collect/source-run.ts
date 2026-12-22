@@ -6,18 +6,20 @@ import { saleOnly, type NormalizedListing } from "@/domain/listing";
 import { logger } from "@/lib/logger";
 import { checkPriceTargets, notificationsFor, sourceFailed } from "../notify/events";
 import { ADAPTERS, SkipSource, type SourceRow } from "../sources/registry";
+import { collectBulk } from "./apify-bulk";
 import { ingest, type IngestStats } from "./ingest";
 import { regroup } from "./properties";
 
 const MAX_ATTEMPTS = 3;
 
 /** Ingests the sale offers of a source (rent never enters the database), regroups duplicates and records events (uploads, demo, feeds). */
-export async function storeListings(source: SourceRow, listings: NormalizedListing[], raws: Record<string, unknown>, opts: { fullSnapshot: boolean; now?: Date }): Promise<IngestStats & { duplicates: number }> {
+export async function storeListings(source: SourceRow, listings: NormalizedListing[], raws: Record<string, unknown>, opts: { fullSnapshot: boolean; now?: Date; quiet?: boolean }): Promise<IngestStats & { duplicates: number }> {
   const sales = listings.map(saleOnly).filter((l): l is NormalizedListing => l != null);
   const { stats, events } = await ingest(source.id, sales, raws, { fullSnapshot: opts.fullSnapshot, isDemo: source.isDemo, now: opts.now });
   const regrouped = await regroup(stats.touched);
   if (!source.isDemo) {
-    await notificationsFor(events, regrouped.opened);
+    // The first fill of the base is not news; price drops always are.
+    await notificationsFor(events, opts.quiet ? [] : regrouped.opened);
     await checkPriceTargets();
   }
   const [dup] = await getDb().execute<{ n: number }>(sql`select count(*)::int as n from listings where source_id = ${source.id} and property_id in (select property_id from listings group by property_id having count(*) > 1)`).then((r) => r.rows);
@@ -28,7 +30,7 @@ export async function storeListings(source: SourceRow, listings: NormalizedListi
  * Collects one scheduled source with retries (backoff 2 s, 6 s). A failure is recorded on the
  * source and in source_runs, raises a "fonte_falhou" notification and never stops other sources.
  */
-export async function collectSource(source: SourceRow, runId: number | null): Promise<{ status: "ok" | "partial" | "failed" | "skipped"; error?: string }> {
+export async function collectSource(source: SourceRow, runId: number | null, deadline = Date.now() + 45_000): Promise<{ status: "ok" | "partial" | "failed" | "skipped" | "pending"; error?: string }> {
   const db = getDb();
   const adapter = ADAPTERS[source.adapter];
   const started = Date.now();
@@ -36,6 +38,14 @@ export async function collectSource(source: SourceRow, runId: number | null): Pr
   let lastError = "";
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     try {
+      const bulk = source.adapter === "apify" ? await collectBulk(source, deadline, (b, quiet) => storeListings(source, b.listings, b.raws, { fullSnapshot: false, quiet })) : null;
+      // A large run is stored over several steps: no log row until the last one.
+      if (bulk && !bulk.done) return { status: "pending", error: bulk.note };
+      if (bulk) {
+        await db.insert(sourceRuns).values({ runId, sourceId: source.id, status: "ok", attempt, ...bulk.stats, missing: bulk.missing, durationMs: Date.now() - started, error: bulk.note });
+        await db.update(sources).set({ lastRunAt: new Date(), lastOkAt: new Date(), lastError: null, consecutiveFailures: 0 }).where(eq(sources.id, source.id));
+        return { status: "ok" };
+      }
       const collected = await adapter.collect(source);
       const s = await storeListings(source, collected.listings, collected.raws, { fullSnapshot: collected.fullSnapshot });
       const status = s.partial ? "partial" : "ok";

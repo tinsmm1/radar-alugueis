@@ -10,7 +10,8 @@ import { normalizeText } from "@/domain/text";
 import { zapName } from "@/domain/zap-names";
 import { logger } from "@/lib/logger";
 import { getCollectFilters } from "../collect-filters";
-import { accountCredit, activeSaleTasks, datasetPage, lastRun, runInfo, startRun, taskActor, type RunInfo } from "../sources/apify-api";
+import { accountCredit, datasetPage, lastRun, runInfo, startRun, taskActor, type RunInfo } from "../sources/apify-api";
+import { activeSaleTasks, ApifySkip } from "../sources/apify-client";
 import type { SourceRow } from "../sources/registry";
 import { activeByBairro, loadState, writeState } from "./collect-store";
 import { markMissing } from "./missing";
@@ -100,9 +101,15 @@ async function planNext(source: SourceRow, state: CollectState, actor: CollectAc
  */
 export async function collectBulk(source: SourceRow, deadline: number, store: StoreBatch, now = new Date()): Promise<BulkResult | null> {
   if (!source.url) return null;
-  const robot = await taskActor(source.url);
+  let robot: Awaited<ReturnType<typeof taskActor>>;
+  try {
+    robot = await taskActor(source.url);
+  } catch (err) {
+    if (err instanceof ApifySkip) return null; // no token: the registry records the reason
+    throw err;
+  }
   const actor = collectActor(robot.username, robot.name);
-  if (!actor) return null;
+  if (!actor || robot.rent) return null;
   let state = await loadState(source.id);
   if (!state.run || state.run.ingested) {
     const last = await lastRun(source.url);

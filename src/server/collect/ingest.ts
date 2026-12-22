@@ -8,7 +8,7 @@ import { priceChanged, reconcileMissing, type ListingStatus } from "@/domain/lif
 import { PROPERTY_TYPES, type NormalizedListing } from "@/domain/listing";
 
 export type IngestStats = { fetched: number; created: number; updated: number; unchanged: number; priceChanges: number; missing: number; back: number; partial: boolean; touched: number[] };
-export type ListingEvent = { listingId: number; kind: "novo" | "baixa_preco" | "indisponivel" | "voltou"; dropBp?: number };
+export type ListingEvent = { listingId: number; kind: "novo" | "baixa_preco" | "indisponivel" | "conferir" | "voltou"; dropBp?: number };
 
 const hashOf = (l: NormalizedListing) => createHash("sha256").update(JSON.stringify(l)).digest("hex").slice(0, 32);
 const total = (l: Pick<NormalizedListing, "rentCents" | "condoCents" | "iptuCents" | "iptuPeriod" | "otherFeesCents">) =>
@@ -38,7 +38,8 @@ export async function ingest(sourceId: number, items: NormalizedListing[], raws:
     const existing = await tx
       .select({ id: listings.id, externalId: listings.externalId, status: listings.status, missingCount: listings.missingCount, lastSeenAt: listings.lastSeenAt, rentCents: listings.rentCents, condoCents: listings.condoCents, iptuCents: listings.iptuCents, salePriceCents: listings.salePriceCents, type: listings.type, rawId: listings.rawId })
       .from(listings)
-      .where(eq(listings.sourceId, sourceId));
+      // A partial collection only needs the rows it brings (bulk runs store thousands in batches).
+      .where(opts.fullSnapshot ? eq(listings.sourceId, sourceId) : and(eq(listings.sourceId, sourceId), inArray(listings.externalId, items.map((l) => l.externalId))));
     const byExt = new Map(existing.map((e) => [e.externalId, e]));
     const lastHash = new Map<number, string>();
     const rawIds = existing.map((e) => e.rawId).filter((x): x is number => x != null);
