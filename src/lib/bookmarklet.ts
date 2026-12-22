@@ -50,11 +50,8 @@ const SOURCE = String.raw`
   }
   // A second click replaces the first one: its answers would mix with the new ones.
   if (window.__radarOff) window.__radarOff();
-  var off = false;
   var sent = [];
-  var ready = false;
-  var ended = false;
-  var heard = false;
+  var off = false, ready = false, ended = false, heard = false;
   function post(m) {
     if (off) return;
     sent.push(m);
@@ -189,11 +186,18 @@ const SOURCE = String.raw`
     });
     return out;
   }
+  function numbered(root, n) {
+    return Array.prototype.slice.call(root.querySelectorAll("button,a,[role=button]")).filter(function (b) {
+      return b.textContent.trim() === String(n) && b.getClientRects().length > 0 && !(b.closest("li") && b.closest("li").querySelector('a[href*="/imovel/"]'));
+    });
+  }
+  // The pager is the closest block with both "1" and "2": the header has numbers too (unread alerts).
   function pageButton(n) {
-    return Array.prototype.slice.call(document.querySelectorAll("button,a,[role=button]")).filter(function (b) {
-      if (b.textContent.trim() !== String(n) || (b.closest("li") && b.closest("li").querySelector('a[href*="/imovel/"]'))) return false;
-      return b.getClientRects().length > 0;
-    })[0];
+    var pager = null;
+    numbered(document, 2).forEach(function (b) {
+      for (var e = b.parentElement, up = 0; e && up < 4 && !pager; e = e.parentElement, up++) if (numbered(e, 1)[0]) pager = e;
+    });
+    return pager ? numbered(pager, n)[0] : undefined;
   }
   // "31 imóveis" written outside the cards.
   function declared() {
@@ -224,10 +228,7 @@ const SOURCE = String.raw`
     return false;
   }
   async function allPages() {
-    var all = [];
-    var seen = {};
-    var complete = true;
-    var read = 0;
+    var all = [], seen = {}, complete = true, read = 0;
     function keep() {
       var fresh = 0;
       var now = cards();
