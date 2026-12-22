@@ -7,6 +7,7 @@ import type { BoardItem } from "@/domain/board";
 import { TYPE_LABEL, type PropertyType } from "@/domain/listing";
 import { placesOf, surroundingsOf } from "@/domain/places-extras";
 import { STAGES, isCondition, isStage, parseChecklist, type Checklist, type Condition, type TrackStage, type VisitStatus } from "@/domain/tracking";
+import { priceFollows } from "../follow/queries";
 import { isOverdue, type PlaceRef } from "@/domain/visits";
 
 const p = properties;
@@ -29,7 +30,7 @@ const conditionOf = (v: string | null): Condition | null => (isCondition(v) ? v 
 /** Every followed property, for the board (filtering and sorting happen on the client). */
 export async function boardItems(): Promise<BoardItem[]> {
   const db = getDb();
-  const [rows, next] = await Promise.all([
+  const [rows, next, follows] = await Promise.all([
     db
       .select({
         ...placeColumns, id: p.id, title: p.title, type: p.type, photo: p.photo, regional: p.regional, salePriceCents: p.salePriceCents, salePriceM2Cents: p.salePriceM2Cents,
@@ -39,6 +40,7 @@ export async function boardItems(): Promise<BoardItem[]> {
       .from(propertyTracking)
       .innerJoin(p, eq(p.id, propertyTracking.propertyId)),
     db.select({ id: visits.id, propertyId: visits.propertyId, at: visits.scheduledAt }).from(visits).where(eq(visits.status, "agendada")).orderBy(desc(visits.scheduledAt)),
+    priceFollows(),
   ]);
   // Latest first, so the earliest pending visit is the one left in the map.
   const nextOf = new Map(next.map((v) => [v.propertyId, { id: v.id, at: v.at }]));
@@ -47,7 +49,7 @@ export async function boardItems(): Promise<BoardItem[]> {
     return {
       ...r, title: propertyTitle({ title: r.title, type }), stage: stageOf(t.stage), rating: t.rating, condition: conditionOf(t.condition), note: t.note, discardReason: t.discardReason,
       sentToBrokerAt: t.sentToBrokerAt, updatedAt: t.updatedAt, gymName: places?.nearby.academia?.[0]?.name ?? null, locationLabel: places?.label ?? null,
-      approximate: places?.approximate ?? false, surroundingsM: surroundingsOf(placesSummary)?.distanceM ?? null, nextVisit: nextOf.get(r.id) ?? null,
+      approximate: places?.approximate ?? false, surroundingsM: surroundingsOf(placesSummary)?.distanceM ?? null, nextVisit: nextOf.get(r.id) ?? null, follow: follows.get(r.id) ?? null,
     };
   });
 }

@@ -55,25 +55,3 @@ export async function worthTwoBedrooms(limit = 4): Promise<TwoBedroomPick[]> {
     .limit(limit);
   return rows.map((r) => ({ card: r.card as PropertyCard, reasons: (r.evaluation as Evaluation).twoBedroom?.reasons ?? [] }));
 }
-
-export type FollowedDrop = { id: number; title: string | null; neighborhood: string | null; photo: string | null; priceCents: number | null; dropBp: number; droppedAt: Date; isDemo: boolean };
-
-/** Price drops in the last 30 days on favourites, followed prices and properties in the funnel (not discarded). */
-export async function followedDrops(limit = 6): Promise<FollowedDrop[]> {
-  const rows = await getDb()
-    .select({ id: p.id, title: p.title, neighborhood: p.neighborhood, photo: p.photo, priceCents: p.salePriceCents, dropBp: p.saleDropBp, droppedAt: p.saleDroppedAt, isDemo: p.isDemo })
-    .from(p)
-    .where(
-      and(
-        onSale,
-        sql`${p.status} = 'ativo' and ${p.saleDropBp} > 0 and ${p.saleDroppedAt} >= now() - interval '30 days'`,
-        sql`(exists (select 1 from favorites f where f.property_id = ${p.id})
-          or exists (select 1 from price_watches w where w.property_id = ${p.id} and w.mode = 'compra')
-          or exists (select 1 from property_tracking t where t.property_id = ${p.id} and t.stage <> 'descartado'))
-          and not exists (select 1 from property_tracking t where t.property_id = ${p.id} and t.stage = 'descartado')`,
-      ),
-    )
-    .orderBy(desc(p.saleDroppedAt), p.id)
-    .limit(limit);
-  return rows.map((r) => ({ ...r, dropBp: r.dropBp!, droppedAt: r.droppedAt! }));
-}

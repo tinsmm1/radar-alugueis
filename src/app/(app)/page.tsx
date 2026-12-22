@@ -1,15 +1,16 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, PartyPopper, Search, TrendingDown } from "lucide-react";
+import { ArrowRight, PartyPopper, Search } from "lucide-react";
+import { PriceDropBanner } from "@/components/follow/price-drop-banner";
+import { PriceDrops } from "@/components/follow/price-drops";
 import { AddByLink } from "@/components/import/add-by-link";
 import { SyncStatus } from "@/components/import/sync-status";
 import { HuntSummary } from "@/components/tracking/hunt-summary";
-import { Photo, PropertyCardView, relativeTime } from "@/components/property/card";
+import { PropertyCardView } from "@/components/property/card";
 import { requireAuth } from "@/auth/session";
 import { searchHref, SEARCH_PATH } from "@/domain/filters";
-import { brl, pctBp } from "@/domain/money";
 import { favoriteIds } from "@/server/favorites";
-import { followedDrops, newInRegion, worthTwoBedrooms } from "@/server/queries/home";
+import { newInRegion, worthTwoBedrooms } from "@/server/queries/home";
 import type { PropertyCard } from "@/server/search";
 
 export const metadata = { title: "Início" };
@@ -55,10 +56,11 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   for (const [k, v] of Object.entries(rest)) for (const x of [v].flat()) if (x != null && k !== "modo") old.append(k, x);
   if (old.size) redirect(`${SEARCH_PATH}?${old}`);
 
-  const [news, drops, twoBeds] = await Promise.all([newInRegion(), followedDrops(), worthTwoBedrooms()]);
+  const [news, twoBeds] = await Promise.all([newInRegion(), worthTwoBedrooms()]);
   const favorites = await favoriteIds([...news.fresh, ...news.week, ...twoBeds.map((t) => t.card)].map((p) => p.id));
   return (
     <div className="mx-auto max-w-[1400px] space-y-8 px-4 py-6 lg:px-6">
+      <PriceDropBanner />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Seu próximo apartamento</h1>
@@ -86,31 +88,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         <SyncStatus compact />
       </section>
 
-      {drops.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-            <TrendingDown className="size-5 text-positive" /> Preço caiu nos que você acompanha
-          </h2>
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {drops.map((d) => (
-              <li key={d.id}>
-                <Link href={`/imovel/${d.id}`} className="flex items-center gap-3 rounded-xl border bg-card p-3 hover:shadow-sm">
-                  <Photo src={d.photo} alt="" className="size-16 shrink-0 rounded-lg" />
-                  <span className="min-w-0 text-sm">
-                    <span className="block font-semibold tabular-nums">
-                      {brl(d.priceCents)} <span className="ml-1 text-xs font-medium text-positive">−{pctBp(d.dropBp)}</span>
-                    </span>
-                    <span className="block truncate">{d.title?.replace(/^\[DEMONSTRAÇÃO\]\s*/, "") ?? "Imóvel"}</span>
-                    <span className="block truncate text-xs text-muted-foreground">
-                      {[d.neighborhood, relativeTime(d.droppedAt), d.isDemo && "demonstração"].filter(Boolean).join(" · ")}
-                    </span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <PriceDrops />
 
       <Block title="Novos desde ontem" count={news.freshCount} items={news.fresh} favorites={favorites} href={searchHref({ regionais: REGIONAIS, recentesDias: 1, quartosMin: 3, ordem: "melhor_avaliacao" })} empty="Nenhum apartamento novo de 3 quartos ou mais na região desde ontem. O Radar procura de novo às 6h e às 18h." />
       <Block title="Achados nos últimos 7 dias" count={news.weekCount} items={news.week} favorites={favorites} href={searchHref({ regionais: REGIONAIS, recentesDias: 7, quartosMin: 3, ordem: "melhor_avaliacao" })} empty="Nada mais nesta semana." />

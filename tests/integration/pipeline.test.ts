@@ -59,7 +59,7 @@ describe("collection pipeline", () => {
     expect(run).toMatchObject({ status: "ok", fetched: 3, created: 3, skipped: 4 });
   });
 
-  it("price drop: history, drop %, notifications for saved search and favourite", async () => {
+  it("price drop: history, drop %, one notification for a favourite", async () => {
     const db = getDb();
     const s = await source("planilha-t", "planilha", null);
     const base = one({ externalId: "X1", neighborhood: "Lourdes", street: "Rua Curitiba", number: "50", lat: -19.93, lng: -43.945, salePriceCents: 60_000_000 });
@@ -74,8 +74,8 @@ describe("collection pipeline", () => {
     const [p] = await db.select().from(properties).where(eq(properties.id, l.propertyId!));
     expect(p).toMatchObject({ salePriceCents: 54_000_000, initialSalePriceCents: 60_000_000, saleDropBp: 1000, dropBp: null });
     const notes = await db.select().from(notifications).where(eq(notifications.propertyId, p.id));
-    expect(notes.map((n) => n.kind).sort()).toEqual(["baixa_preco", "baixa_preco"]);
-    expect(notes.map((n) => (n.payload as { search?: string }).search).filter(Boolean)).toEqual(["Lourdes até 600 mil"]);
+    // A followed home has its own notice; the saved search does not repeat it.
+    expect(notes).toMatchObject([{ kind: "baixa_preco", payload: { favorite: true, oldCents: 60_000_000, priceCents: 54_000_000 } }]);
   });
 
   it("missing listings: possibly unavailable, then unavailable; truncated feeds mark nothing", async () => {

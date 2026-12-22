@@ -3,6 +3,8 @@ import { eq } from "drizzle-orm";
 import { parseApifyItems } from "@/domain/apify";
 import { ApifySkip, apifyTaskDeal, fetchApifyItems, RENT_TASK, startDailyApifyRun } from "./apify-client";
 import { keepListing } from "@/domain/collect-filters";
+import { adKeyOf } from "@/domain/dedup";
+import { followedAds } from "../follow/ids";
 import { getCollectFilters } from "../collect-filters";
 import { parseVrsync } from "@/domain/vrsync";
 import type { NormalizedListing } from "@/domain/listing";
@@ -68,8 +70,9 @@ export const ADAPTERS: Record<string, Adapter> = {
       }
       const parsed = parseApifyItems(items);
       // Same filters again on import (the robot may not know area or bairro).
-      const filters = await getCollectFilters();
-      const kept = parsed.listings.filter((l) => keepListing(l, filters));
+      // A home he follows always passes, whatever its price became.
+      const [filters, followed] = await Promise.all([getCollectFilters(), followedAds()]);
+      const kept = parsed.listings.filter((l) => keepListing(l, filters) || followed.has(adKeyOf(l.url) ?? ""));
       const dropped = parsed.listings.length - kept.length;
       if (dropped) parsed.skipped["fora dos filtros"] = (parsed.skipped["fora dos filtros"] ?? 0) + dropped;
       parsed.listings = kept;

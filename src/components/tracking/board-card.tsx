@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { CalendarClock, CalendarPlus, Dumbbell, MapPin, Send } from "lucide-react";
 import { useState } from "react";
+import { PriceLine, UnseenDropBadge } from "@/components/follow/price-line";
 import { DemoBadge, ParkingBadge } from "@/components/property/badges";
 import { Photo } from "@/components/property/photo";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ export function BoardCard({ item: i, selected, onSelect, now }: { item: BoardIte
         <label className="absolute top-2 left-2 inline-flex size-9 cursor-pointer items-center justify-center rounded-lg bg-white/95 shadow-sm">
           <input type="checkbox" checked={selected} onChange={(e) => onSelect(e.target.checked)} aria-label={`Selecionar ${i.title}`} className="size-5 accent-primary" />
         </label>
+        <UnseenDropBadge cents={i.follow?.unseenDropCents} className="absolute bottom-2 left-2" />
         {i.isDemo && <DemoBadge className="absolute right-2 bottom-2 bg-white/95" />}
         {i.status !== "ativo" && <span className="absolute top-2 right-2 rounded-full bg-zinc-900/80 px-2 py-0.5 text-[11px] font-medium text-white">{STATUS_LABEL[i.status as ListingStatus] ?? i.status}</span>}
       </div>
@@ -36,6 +38,7 @@ export function BoardCard({ item: i, selected, onSelect, now }: { item: BoardIte
           <p className="text-base font-semibold">{i.salePriceCents == null ? "Preço não informado" : brl(i.salePriceCents)}</p>
           {i.salePriceM2Cents != null && <span className="text-xs text-muted-foreground">{brl(i.salePriceM2Cents)}/m²</span>}
         </div>
+        {i.follow && <PriceLine follow={i.follow} now={now} />}
         <Link href={`/imovel/${i.id}`} className="line-clamp-2 block text-sm font-medium hover:text-primary">{i.title}</Link>
         <p className="text-xs text-muted-foreground">{[i.neighborhood, i.regional && `Regional ${i.regional}`].filter(Boolean).join(" · ") || "Bairro não informado"}</p>
         <div className="flex flex-wrap gap-1">

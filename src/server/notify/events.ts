@@ -1,9 +1,10 @@
 import "server-only";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { favorites, listings, notifications, priceWatches, properties, savedSearches } from "@/db/schema";
+import { listings, notifications, priceWatches, properties, savedSearches } from "@/db/schema";
 import { filterFromParams } from "@/domain/filters";
 import type { ListingEvent } from "../collect/ingest";
+import { followedSince } from "../follow/ids";
 import { matchingIds } from "../search";
 
 export type NotificationKind = "novo" | "baixa_preco" | "preco_alvo" | "perfil" | "carregador" | "indisponivel" | "voltou" | "fonte_falhou";
@@ -14,18 +15,17 @@ export const KIND_LABEL: Record<NotificationKind, string> = {
   preco_alvo: "Preço-alvo atingido",
   perfil: "Oportunidade para o seu perfil",
   carregador: "⚡ Imóvel com carregador de carro elétrico",
-  indisponivel: "Ficou indisponível",
-  voltou: "Voltou a ser anunciado",
+  indisponivel: "Saiu do ar",
+  voltou: "Voltou ao ar",
   fonte_falhou: "Fonte com falha",
 };
 
 const day = () => new Date().toISOString().slice(0, 10);
 
 /**
- * Turns collection results into notifications, one per kind/property/search/day:
- * - saved searches: properties that started being offered for sale ("novo", so a second agency
- *   advertising a known home is not news) and price drops;
- * - followed properties (favourites or price watches): drops, unavailability, return.
+ * Turns collection results into notifications of the saved searches, one per kind/property/search/day:
+ * properties that started being offered for sale ("novo", so a second agency advertising a known
+ * home is not news) and price drops. Followed properties have their own notices (../follow/notify).
  */
 export async function notificationsFor(events: ListingEvent[], opened: number[] = []): Promise<number> {
   const db = getDb();
@@ -43,11 +43,11 @@ export async function notificationsFor(events: ListingEvent[], opened: number[] 
   for (const pid of opened) if (!demoProps.has(pid)) add("novo", pid);
   for (const e of events) {
     const pid = propertyOf.get(e.listingId);
-    if (pid == null || e.kind === "novo") continue;
-    add(e.kind, pid, e.dropBp);
+    if (pid != null && e.kind === "baixa_preco") add(e.kind, pid, e.dropBp);
   }
   if (!byKey.size) return 0;
   const values: Array<typeof notifications.$inferInsert> = [];
+  const followed = await followedSince();
   const searches = await db.select().from(savedSearches);
   for (const s of searches) {
     const f = filterFromParams(new URLSearchParams(s.query));
@@ -55,18 +55,10 @@ export async function notificationsFor(events: ListingEvent[], opened: number[] 
       if ((kind === "novo" && !s.notifyNew) || (kind === "baixa_preco" && !s.notifyDrop)) continue;
       const entry = byKey.get(kind);
       for (const pid of await matchingIds(f, [...(entry?.propertyIds ?? [])])) {
+        // Followed homes have their own notice (../follow/notify), one per drop.
+        if (kind === "baixa_preco" && followed.has(pid)) continue;
         values.push({ kind, propertyId: pid, savedSearchId: s.id, dedupKey: `${kind}:compra:${pid}:${s.id}:${day()}`, payload: { search: s.name, mode: "compra", dropBp: entry?.drop.get(pid) ?? null } });
       }
-    }
-  }
-  const followed = await followedIds([...byKey.values()].flatMap((e) => [...e.propertyIds]));
-  const drops = byKey.get("baixa_preco");
-  for (const pid of drops?.propertyIds ?? []) {
-    if (followed.has(pid)) values.push({ kind: "baixa_preco", propertyId: pid, dedupKey: `baixa_preco:compra:${pid}:fav:${day()}`, payload: { favorite: true, mode: "compra", dropBp: drops?.drop.get(pid) ?? null } });
-  }
-  for (const kind of ["indisponivel", "voltou"] as const) {
-    for (const pid of byKey.get(kind)?.propertyIds ?? []) {
-      if (followed.has(pid)) values.push({ kind, propertyId: pid, dedupKey: `${kind}:${pid}:fav:${day()}`, payload: { favorite: true, mode: "compra" } });
     }
   }
   if (!values.length) return 0;
@@ -74,14 +66,6 @@ export async function notificationsFor(events: ListingEvent[], opened: number[] 
   return inserted.length;
 }
 
-/** Properties the owner follows: in a favourite list or with a price watch. */
-async function followedIds(ids: number[]): Promise<Set<number>> {
-  if (!ids.length) return new Set();
-  const db = getDb();
-  const fav = await db.selectDistinct({ id: favorites.propertyId }).from(favorites).where(inArray(favorites.propertyId, ids));
-  const watched = await db.selectDistinct({ id: priceWatches.propertyId }).from(priceWatches).where(inArray(priceWatches.propertyId, ids));
-  return new Set([...fav, ...watched].map((r) => r.id));
-}
 
 /**
  * Price targets: one "preco_alvo" notification when a followed property's asking price is at or
@@ -119,6 +103,6 @@ export async function sourceFailed(sourceName: string, error: string): Promise<v
 export const notRent = sql`${notifications.payload}->>'mode' is distinct from 'aluguel'`;
 
 export async function unreadCount(): Promise<number> {
-  const [r] = await getDb().execute<{ n: number }>(sql`select count(*)::int as n from notifications n, settings s where s.id = 1 and n.payload->>'mode' is distinct from 'aluguel' and n.created_at > coalesce(s.notifications_seen_at, 'epoch')`).then((x) => x.rows);
+  const [r] = await getDb().execute<{ n: number }>(sql`select count(*)::int as n from notifications n, settings s where s.id = 1 and coalesce(n.payload->>'seen', '') <> 'true' and n.payload->>'mode' is distinct from 'aluguel' and n.created_at > coalesce(s.notifications_seen_at, 'epoch')`).then((x) => x.rows);
   return r?.n ?? 0;
 }

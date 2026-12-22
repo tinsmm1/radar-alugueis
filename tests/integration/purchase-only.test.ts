@@ -11,7 +11,7 @@ const { ensureSeeded } = await import("@/server/settings");
 const { ADAPTERS, SkipSource } = await import("@/server/sources/registry");
 const { startDailyApifyRun } = await import("@/server/sources/apify-client");
 const { searchProperties } = await import("@/server/search");
-const { followedDrops, newInRegion, worthTwoBedrooms } = await import("@/server/queries/home");
+const { newInRegion, worthTwoBedrooms } = await import("@/server/queries/home");
 const { unreadCount } = await import("@/server/notify/events");
 
 type Row = Partial<typeof listings.$inferInsert> & { prop?: Partial<typeof properties.$inferInsert> };
@@ -108,7 +108,7 @@ describe("migration to purchase only", () => {
     expect(await unreadCount()).toBe(before + 1);
   });
 
-  it("home: what is new in the region by grade, and drops on followed properties", async () => {
+  it("home: what is new in the region by grade", async () => {
     const db = getDb();
     const ago = (h: number) => new Date(Date.now() - h * 3_600_000);
     await db.update(properties).set({ firstSeenAt: ago(24 * 20) });
@@ -136,13 +136,6 @@ describe("migration to purchase only", () => {
     await db.update(properties).set({ saleEval: { score: 90, twoBedroom: { worthwhile: true, reasons: ["localização excelente"], strength: 1 } } }).where(eq(properties.id, ids["ambos-um"]));
     expect((await newInRegion()).fresh).toEqual([]);
     expect((await worthTwoBedrooms()).map((t) => [t.card.id, t.reasons])).toEqual([[ids["ambos-um"], ["localização excelente"]]]);
-    // Dropped, but not followed: not on the home. Followed: on it. Discarded: gone again.
-    await db.update(properties).set({ saleDropBp: 500, saleDroppedAt: ago(5) }).where(eq(properties.id, ids["apto-venda"]));
-    expect(await followedDrops()).toEqual([]);
-    await db.insert(propertyTracking).values({ propertyId: ids["apto-venda"], stage: "quero_visitar" });
-    expect((await followedDrops()).map((d) => [d.id, d.dropBp])).toEqual([[ids["apto-venda"], 500]]);
-    await db.update(propertyTracking).set({ stage: "descartado" }).where(eq(propertyTracking.propertyId, ids["apto-venda"]));
-    expect(await followedDrops()).toEqual([]);
   });
 });
 
@@ -197,6 +190,19 @@ describe("Apify robot, sales only", () => {
     expect((await db.select().from(sources).where(eq(sources.id, rent.id)))[0].status).toBe("pausada");
     expect(await startDailyApifyRun("aluguel")).toMatch(/Tarefa de aluguel/);
     expect(posts).toHaveLength(1);
+  });
+
+  it("a followed home always passes the filters, even below the minimum price", async () => {
+    const db = getDb();
+    const url = "https://www.zapimoveis.com.br/imovel/venda-apartamento-buritis-id-2900000001/";
+    items.push({ id: "seguido", title: "Apartamento 3 quartos", unitTypes: ["APARTMENT"], price: 430000, businessType: "SALE", area: 80, bedrooms: 3, neighborhood: "Buritis", city: "Belo Horizonte", url } as (typeof items)[number]);
+    const [sale] = await db.select().from(sources).where(eq(sources.key, "z-venda"));
+    const read = async () => (await ADAPTERS.apify.collect!(sale)).listings.map((l) => l.externalId);
+    expect(await read()).toEqual(["ok"]);
+    const [p] = await db.insert(properties).values({ title: "Seguido", forSale: true }).returning();
+    await db.insert(listings).values({ sourceId: sale.id, externalId: "antigo", propertyId: p.id, url, purposes: ["compra"], salePriceCents: 46_000_000 });
+    await db.insert(propertyTracking).values({ propertyId: p.id, stage: "quero_visitar" });
+    expect(await read()).toEqual(["ok", "seguido"]);
   });
 
   it("filters stored by the old version do not hold back the new limits; the schema unlocks more fields", async () => {

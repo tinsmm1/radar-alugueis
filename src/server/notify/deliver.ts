@@ -5,6 +5,7 @@ import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import { notifications, properties } from "@/db/schema";
 import { brl, pctBp } from "@/domain/money";
+import { followedNotice } from "@/domain/price-follow";
 import { appUrl, optionalEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { safeFetch } from "../http";
@@ -46,17 +47,20 @@ export async function sendTelegram(chatId: string, text: string): Promise<void> 
 async function pending(column: AnyPgColumn): Promise<Array<{ id: number } & Line>> {
   const db = getDb();
   const rows = await db
-    .select({ id: notifications.id, kind: notifications.kind, payload: notifications.payload, pid: notifications.propertyId, title: properties.title, neighborhood: properties.neighborhood, sale: properties.salePriceCents })
+    .select({ id: notifications.id, kind: notifications.kind, payload: notifications.payload, pid: notifications.propertyId, title: properties.title, street: properties.street, neighborhood: properties.neighborhood, sale: properties.salePriceCents })
     .from(notifications)
     .leftJoin(properties, eq(properties.id, notifications.propertyId))
     .where(and(isNull(column), notRent, sql`${notifications.createdAt} > now() - interval '3 days'`))
-    .orderBy(notifications.createdAt)
+    // Drops of followed homes first: a large collection must not push them to a later message.
+    .orderBy(sql`(${notifications.kind} = 'baixa_preco' and ${notifications.payload}->>'favorite' = 'true') desc nulls last`, notifications.createdAt)
     .limit(50);
   const base = appUrl();
   return rows.map((r) => {
     const pl = (r.payload ?? {}) as { search?: string; dropBp?: number | null; targetCents?: number; priceCents?: number; source?: string; error?: string; score?: number; commuteMinutes?: number | null };
     const kind = r.kind as NotificationKind;
     if (kind === "fonte_falhou") return { id: r.id, kind, title: `Fonte com falha: ${pl.source}`, detail: pl.error ?? "", url: `${base}/admin` };
+    const followed = followedNotice(kind, r.payload as object | null, r);
+    if (followed) return { id: r.id, kind, ...followed, url: `${base}/imovel/${r.pid}` };
     const where = [r.title ?? "Imóvel", r.neighborhood].filter(Boolean).join(" · ");
     const price = r.sale ? brl(r.sale) : null;
     const origin = pl.search ? `Busca "${pl.search}"` : kind === "carregador" ? "Carregador ou preparo informado no anúncio" : kind === "perfil" ? `Nota ${pl.score ?? "?"}/100${pl.commuteMinutes != null ? ` · ${pl.commuteMinutes} min do trabalho` : ""}` : kind === "preco_alvo" ? `Alvo de ${brl(pl.targetCents ?? null)}` : "Imóvel acompanhado";
