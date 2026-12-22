@@ -30,7 +30,7 @@ export const REGION_SOURCE = String.raw`
       var last = 1;
       for (var p = 1; p <= last && p <= 40 && !off; p++) {
         say("lendo os endereços da região: bairro " + (i + 1) + " de " + REGION.slugs.length + ", " + all.length + " números até agora. Deixe esta aba aberta.");
-        if (pages++) await wait(900);
+        if (pages++) await wait(1800);
         var html;
         try {
           var r = await fetch(ZAP + "/venda/imoveis/mg+belo-horizonte++" + REGION.slugs[i] + "/?" + REGION.query + (p > 1 ? "&pagina=" + p : ""), { credentials: "same-origin" });
@@ -54,6 +54,13 @@ export const REGION_SOURCE = String.raw`
     }
     return { items: all, hidden: hidden, note: "" };
   }
+  // What the Radar asked for: the lists of the region (first time) or only the ads still missing.
+  async function fill(lists, ids) {
+    if (!lists) return missing(ids);
+    var found = await region();
+    if (found.items.length) post({ tipo: "numeros", itens: found.items, vistos: found.hidden, fim: !!found.note, aviso: found.note });
+    else post({ tipo: "erro", texto: found.note || "Nenhum endereço encontrado. Atualize a página do ZAP e clique de novo." });
+  }
   // Ads the lists left out: the Radar says which ones still have no number, and each page is read once.
   async function missing(ids) {
     var found = [], read = [];
@@ -64,7 +71,7 @@ export const REGION_SOURCE = String.raw`
     }
     for (var i = 0; i < ids.length && !off; i++) {
       say("completando os endereços: anúncio " + (i + 1) + " de " + ids.length + ". Deixe esta aba aberta.");
-      if (i) await wait(700);
+      if (i) await wait(2500);
       try {
         var r = await fetch(ZAP + "/imovel/imovel-id-" + ids[i] + "/", { credentials: "same-origin" });
         if (r.status !== 404 && r.status !== 410) {
@@ -79,7 +86,7 @@ export const REGION_SOURCE = String.raw`
       } catch (e) {
         return flush(true, "O ZAP interrompeu a leitura.");
       }
-      if (read.length >= 40) flush(false, "");
+      if (read.length >= 20) flush(false, "");
     }
     flush(true, "");
   }

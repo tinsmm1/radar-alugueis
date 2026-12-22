@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import type { ListingDraft } from "@/domain/extract-listing";
 import { ZAP_ORIGIN, type Excluded } from "@/domain/zap-favorites";
 import { FINISHED, HELLO, NEEDS_LOGIN } from "@/lib/bookmarklet";
-import { batches, messageSchema, missingMessage, NUMBERS_BATCH, type ItemsMessage, type NumbersMessage } from "@/lib/import-messages";
+import { batches, messageSchema, LISTS_ABOVE, missingMessage, NUMBERS_BATCH, OPEN_PER_CLICK, type ItemsMessage, type NumbersMessage } from "@/lib/import-messages";
 import { finishFavoritesSync, importFavoritesBatch, listPendingNumbers, previewPage, saveNumbers } from "@/server/actions/import";
 import { DraftForm } from "./draft-form";
 import { FolderStage } from "./folder-stage";
@@ -20,7 +20,7 @@ type State =
   | { kind: "salvando"; name: string; done: number; total: number }
   | { kind: "previa"; draft: ListingDraft }
   | { kind: "erro"; text: string; retry?: ItemsMessage }
-  | { kind: "numeros"; read: number; completed: number; asked: number; opened: number; note: string; over: boolean }
+  | { kind: "numeros"; read: number; completed: number; asked: number; opened: number; left: number; note: string; over: boolean }
   | { kind: "salvo"; propertyId: number | null; created: boolean }
   | { kind: "pronto"; result: Done };
 
@@ -62,7 +62,24 @@ export function Receiver({ logged, from }: { logged: boolean; from: string | nul
     }
   }, [tell]);
 
-  const total = useRef({ read: 0, completed: 0, asked: 0, opened: 0 });
+  const total = useRef({ read: 0, completed: 0, asked: 0, opened: 0, left: 0 });
+  const start = useCallback(async () => {
+    const res = await listPendingNumbers().catch(() => null);
+    if (!res?.ok || !from) return setState({ kind: "erro", text: res && !res.ok ? res.error : "A conexão com o Radar falhou. Clique no botão de novo na página do ZAP." });
+    const t = total.current;
+    const lists = res.data.length > LISTS_ABOVE;
+    if (!res.data.length) {
+      setState({ kind: "numeros", ...t, note: "", over: true });
+      return tell(FINISHED);
+    }
+    const ids = lists ? [] : res.data.slice(0, OPEN_PER_CLICK);
+    if (!lists) {
+      t.asked = ids.length;
+      t.left = res.data.length - ids.length;
+    }
+    setState({ kind: "numeros", ...t, note: "", over: false });
+    openerOf()?.postMessage(missingMessage(ids, lists), from);
+  }, [from, tell]);
   const numbers = useCallback(async (m: NumbersMessage) => {
     const t = total.current;
     t.read += m.itens.length;
@@ -79,8 +96,10 @@ export function Receiver({ logged, from }: { logged: boolean; from: string | nul
       // The lists are read: the ads they left out are opened one by one.
       const res = await listPendingNumbers().catch(() => null);
       if (res?.ok && res.data.length && from) {
-        t.asked = res.data.length;
-        openerOf()?.postMessage(missingMessage(res.data), from);
+        const ids = res.data.slice(0, OPEN_PER_CLICK);
+        t.asked = ids.length;
+        t.left = res.data.length - ids.length;
+        openerOf()?.postMessage(missingMessage(ids), from);
         return show(false);
       }
     } else if (!m.fim) return;
@@ -109,6 +128,8 @@ export function Receiver({ logged, from }: { logged: boolean; from: string | nul
         if (ev.origin !== ZAP_ORIGIN) return;
         busy.current = true;
         await save(m);
+      } else if (m.tipo === "enderecos") {
+        if (ev.origin === ZAP_ORIGIN) await start();
       } else if (m.tipo === "numeros") {
         if (ev.origin !== ZAP_ORIGIN) return;
         // One message at a time, in order: each one is saved before the next.
@@ -137,7 +158,7 @@ export function Receiver({ logged, from }: { logged: boolean; from: string | nul
       clearTimeout(timer);
       window.removeEventListener("message", receive);
     };
-  }, [from, logged, numbers, save, tell]);
+  }, [from, logged, numbers, save, start, tell]);
 
   if (state.kind === "sem-ligacao") {
     return (
@@ -191,8 +212,9 @@ function View({ state, retry, onSaved }: { state: Exclude<State, { kind: "sem-li
     case "numeros":
       return (
         <Card title={state.over ? "Endereços completados" : "Completando os endereços"}>
-          <p>{state.read.toLocaleString("pt-BR")} anúncios com número lidos no ZAP. <b className="text-foreground">{state.completed.toLocaleString("pt-BR")}</b> {state.completed === 1 ? "imóvel ganhou" : "anúncios do Radar ganharam"} o número.</p>
+          <p>{state.read.toLocaleString("pt-BR")} {state.read === 1 ? "anúncio" : "anúncios"} com número no ZAP nesta leitura. <b className="text-foreground">{state.completed.toLocaleString("pt-BR")}</b> {state.completed === 1 ? "imóvel ganhou" : "anúncios do Radar ganharam"} o número.</p>
           {state.note && <p className="mt-2 text-amber-800">{state.note} O que foi lido está salvo. Tente de novo mais tarde para completar.</p>}
+          {state.over && state.left > 0 && <p className="mt-2">Ainda faltam {state.left.toLocaleString("pt-BR")} anúncios para conferir. Clique no botão de novo mais tarde.</p>}
           {!state.over && state.asked > 0 && <p className="mt-2">Abrindo os anúncios que a lista não trouxe. Deixe a aba do ZAP aberta.</p>}
           {!state.over && <Progress done={state.opened} total={state.asked} />}
         </Card>

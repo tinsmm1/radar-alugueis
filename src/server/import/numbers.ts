@@ -8,8 +8,7 @@ import { inRegion } from "../search";
 
 /** Ad number of a ZAP address in `l.url`; null for other sites. */
 const AD = sql.raw("(case when l.url ~ '^https?://(www\\.)?zapimoveis\\.com\\.br/imovel/' then substring(l.url from '([0-9]{8,12})/?([?#].*)?$') end)");
-/** Ads opened one by one in a single pass of the button (about ten minutes). */
-const MAX_PENDING = 600;
+const MAX_PENDING = 1_000;
 
 /**
  * Fills the street number of ads already in the base (never replaces a known one) and groups them
