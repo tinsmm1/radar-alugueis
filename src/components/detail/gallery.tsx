@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Expand, Images } from "lucide-react";
+import { ChevronLeft, ChevronRight, Expand, Images, Loader2 } from "lucide-react";
 import { Photo } from "@/components/property/card";
+import { thumb, usePhotos } from "@/components/property/use-photos";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
@@ -33,7 +34,7 @@ function Lightbox({ photos, title, i, go, setI, open, onOpenChange }: { photos: 
           <div className="flex shrink-0 justify-center gap-2 overflow-x-auto pb-1">
             {photos.map((src, k) => (
               <button key={src} type="button" onClick={() => setI(k)} aria-label={`Ver foto ${k + 1}`} aria-current={k === i} className={cn("shrink-0 overflow-hidden rounded-md border-2 border-transparent opacity-60 hover:opacity-100", k === i && "border-white opacity-100")}>
-                <Photo src={src} alt="" className="h-14 w-20" />
+                <Photo src={thumb(src)} alt="" className="h-14 w-20" />
               </button>
             ))}
           </div>
@@ -45,10 +46,9 @@ function Lightbox({ photos, title, i, go, setI, open, onOpenChange }: { photos: 
 
 /** Photo gallery: main photo with arrows, a thumbnail strip and a full-screen viewer (keyboard accessible). */
 export function Gallery({ photos, title }: { photos: string[]; title: string }) {
-  const [i, setI] = useState(0);
+  const { i, go, setI, loading, onLoad } = usePhotos(photos, true);
   const [full, setFull] = useState(false);
   const n = photos.length;
-  const go = (d: number) => setI((x) => (x + d + n) % n);
   if (!n) {
     return (
       <div className="relative overflow-hidden rounded-2xl border">
@@ -61,7 +61,7 @@ export function Gallery({ photos, title }: { photos: string[]; title: string }) 
     <div className="space-y-2">
       <div className="group relative overflow-hidden rounded-2xl border bg-muted" onKeyDown={(e) => (e.key === "ArrowLeft" ? go(-1) : e.key === "ArrowRight" ? go(1) : undefined)}>
         <button type="button" onClick={() => setFull(true)} aria-label="Ver fotos em tela cheia" className="block w-full cursor-zoom-in">
-          <Photo src={photos[i]} alt={`${title}, foto ${i + 1} de ${n}`} className="aspect-[16/9] w-full" />
+          <Photo src={photos[i]} alt={`${title}, foto ${i + 1} de ${n}`} className="aspect-[16/9] w-full" eager onLoad={onLoad} />
         </button>
         <button type="button" onClick={() => setFull(true)} className="absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-xs font-medium text-zinc-900 shadow hover:bg-white">
           <Expand className="size-3.5" />
@@ -78,7 +78,7 @@ export function Gallery({ photos, title }: { photos: string[]; title: string }) 
           </>
         )}
         <span className="absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-full bg-zinc-900/75 px-2.5 py-1 text-xs text-white">
-          <Images className="size-3.5" />
+          {loading ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Images className="size-3.5" />}
           {i + 1}/{n}
         </span>
       </div>
@@ -87,7 +87,7 @@ export function Gallery({ photos, title }: { photos: string[]; title: string }) 
         <div className="flex gap-2 overflow-x-auto pb-1">
           {photos.map((src, k) => (
             <button key={src} type="button" onClick={() => setI(k)} aria-label={`Ver foto ${k + 1}`} aria-current={k === i} className={cn("shrink-0 overflow-hidden rounded-lg border-2 border-transparent", k === i && "border-primary")}>
-              <Photo src={src} alt="" className="h-14 w-20" />
+              <Photo src={thumb(src)} alt="" className="h-14 w-20" />
             </button>
           ))}
         </div>

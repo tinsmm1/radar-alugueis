@@ -31,12 +31,6 @@ export function getDb() {
   return cached.db;
 }
 
-/** The shared pool, for work that needs one connection held (advisory locks). */
-export function getPool(): Pool {
-  getDb();
-  return globals.__appPostgresPool!;
-}
-
 // Use only for owned shutdown/tests, never after each request.
 export async function closeDatabase() {
   const client = globals.__appPostgresPool;

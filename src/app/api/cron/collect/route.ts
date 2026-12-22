@@ -4,7 +4,7 @@ import { envState, optionalEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { continueRunLater } from "@/server/collect/continue";
 import { runStep, type Trigger } from "@/server/collect/run";
-import { BUSY, withRunLock } from "@/server/run-lock";
+import { afterBusy, BUSY, withRunLock } from "@/server/run-lock";
 import { hit } from "@/server/rate-limit";
 import { ensureSeeded } from "@/server/settings";
 
@@ -36,7 +36,11 @@ async function handle(request: Request) {
     await ensureSeeded();
     const hop = Math.max(0, Number(new URL(request.url).searchParams.get("hop")) || 0);
     const result = await withRunLock("collect", () => runStep(triggerOf(request), 45_000));
-    if (result === BUSY) return NextResponse.json({ app: "radar-alugueis", busy: true, more: true });
+    if (result === BUSY) {
+      // The chain must not die here: the step in progress may be the last one of another caller.
+      if ((await afterBusy("collect")) === "seguir") continueRunLater(hop + 1);
+      return NextResponse.json({ app: "radar-alugueis", busy: true, more: true });
+    }
     if (!result) return NextResponse.json({ app: "radar-alugueis", idle: true, more: false });
     // Unfinished run: chain the next call right away (does not depend on the GitHub scheduler).
     if (result.more) continueRunLater(hop + 1);

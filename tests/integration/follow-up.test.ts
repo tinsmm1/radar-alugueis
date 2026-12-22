@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { getDb } from "@/db";
 import { favoriteLists, favorites, listings, notifications, priceWatches, properties, savedSearches, sources } from "@/db/schema";
@@ -12,7 +12,7 @@ const { storeListings } = await import("@/server/collect/source-run");
 const { refreshOpportunities } = await import("@/server/collect/opportunities");
 const { checkPriceTargets } = await import("@/server/notify/events");
 const { telegramChunks } = await import("@/server/notify/deliver");
-const { BUSY, withRunLock } = await import("@/server/run-lock");
+const { afterBusy, BUSY, withRunLock } = await import("@/server/run-lock");
 
 const xml = readFileSync(new URL("../../src/domain/__fixtures__/feed-vrsync.xml", import.meta.url), "utf8");
 const feed = parseVrsync(xml);
@@ -139,8 +139,19 @@ describe("follow-up, alerts and evaluation", () => {
 
   it("the run lock tells 'busy' apart from a step with nothing to do", async () => {
     const inner = await withRunLock("collect", async () => withRunLock("collect", async () => "ran"));
-    // The inner call runs on another pooled connection, so the lock is held: busy.
+    // The lease is held by the outer call: busy.
     expect(inner).toBe(BUSY);
     expect(await withRunLock("collect", async () => null)).toBeNull();
+    // A holder that died frees the lock when its lease ends.
+    await getDb().execute(sql`insert into run_locks values ('collect', 'morto', now() - interval '1 second')`);
+    expect(await withRunLock("collect", async () => "ran")).toBe("ran");
+    // A chained call goes on when the holder ends, and stops when another chain takes over.
+    await getDb().execute(sql`insert into run_locks values ('collect', 'a', now() + interval '1 minute')`);
+    const other = afterBusy("collect", 2_000, 100);
+    await getDb().execute(sql`update run_locks set token = 'b'`);
+    expect(["outra", "seguir"]).toContain(await other);
+    const free = afterBusy("collect", 5_000, 100);
+    await getDb().execute(sql`delete from run_locks`);
+    expect(await free).toBe("seguir");
   });
 });

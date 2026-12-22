@@ -71,6 +71,12 @@ export async function call(url: string, opts: { method?: "GET" | "POST"; notFoun
   }
 }
 
+/** Plain-text answers (the log of a run); empty when refused. */
+export async function rawText(url: string): Promise<string> {
+  const res = await safeFetch(url, { maxBytes: 2_000_000, timeoutMs: 15_000, accept: "text/plain", headers: { authorization: `Bearer ${token()}` }, allowRedirectTo: (u) => u.hostname.endsWith("apify.com") });
+  return res.status === 200 ? res.body.toString("utf8") : "";
+}
+
 type Obj = Record<string, unknown>;
 export const data = (v: unknown): Obj => (v && typeof v === "object" && "data" in v && v.data && typeof v.data === "object" ? (v.data as Obj) : {});
 

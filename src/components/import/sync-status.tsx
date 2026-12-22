@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { RefreshCw } from "lucide-react";
 import { ZAP_ORIGIN } from "@/domain/zap-favorites";
+import { FolderStage } from "./folder-stage";
 import { importStatus, type FolderStatus } from "@/server/queries/import-status";
 
 const when = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
@@ -16,7 +17,8 @@ function Folder({ f }: { f: FolderStatus }) {
       <p className="mt-1 text-muted-foreground">
         {n(f.total, "imóvel lido", "imóveis lidos")}, {n(f.saved, "no Radar", "no Radar")} ({n(f.created, "novo", "novos")}, {n(f.updated, "atualizado", "atualizados")}). Detalhes completos em {f.details.toLocaleString("pt-BR")}.
       </p>
-      {!f.complete && <p className="mt-1 text-amber-800">A pasta não foi lida até o fim. Por isso esta leitura não aponta imóveis que saíram. Sincronize de novo.</p>}
+      {!f.complete && <p className="mt-1 text-amber-800">Não deu para confirmar se a pasta tem mais imóveis. Por isso esta leitura não aponta os que saíram dos favoritos.</p>}
+      <FolderStage id={f.id} initial={f.stage} />
       {f.excluded.length > 0 && (
         <details className="mt-2">
           <summary className="cursor-pointer font-medium">{n(f.excluded.length, "anúncio ficou", "anúncios ficaram")} de fora</summary>

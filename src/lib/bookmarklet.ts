@@ -174,10 +174,10 @@ const SOURCE = String.raw`
       var id = (/id-(\d+)/.exec(a.href) || [])[1];
       if (seen[id] || suggested(li)) return;
       // A card without a price is still a favourite: it is sent and the Radar says why it stayed out.
-      if (!id || !(part(li, "price-txt") || part(li, "location-txt") || part(li, "propertyArea-txt"))) {
-        missed++;
-        return;
-      }
+      var filled = part(li, "price-txt") || part(li, "location-txt") || part(li, "propertyArea-txt");
+      // Only a card with data and no number is a favourite that was lost.
+      if (!id && filled) missed++;
+      if (!id || !filled) return;
       seen[id] = 1;
       var loc = li.querySelector('[data-testid="rp-cardProperty-location-txt"],[data-cy="rp-cardProperty-location-txt"]');
       var img = li.querySelector("img");
@@ -195,10 +195,15 @@ const SOURCE = String.raw`
       return b.getClientRects().length > 0;
     })[0];
   }
-  function lastPage() {
-    var top = 0;
-    for (var n = 1; n <= 60; n++) if (pageButton(n)) top = n;
-    return top;
+  // "31 imóveis" written outside the cards.
+  function declared() {
+    var n = 0;
+    document.querySelectorAll("h1,h2,h3,p,span,strong,div").forEach(function (e) {
+      if (n || e.children.length > 2 || (e.closest("li") && e.closest("li").querySelector('a[href*="/imovel/"]'))) return;
+      var m = /^\(?(\d{1,3}) (im[óo]ve(l|is)|an[úu]ncios?)( salvos?| favorit\w*| nesta pasta)?\)?$/i.exec(clip(e.textContent, 60).replace(/\s+/g, " "));
+      if (m) n = Number(m[1]);
+    });
+    return n;
   }
   function isCurrent(b) {
     return !!b.getAttribute("aria-current") && b.getAttribute("aria-current") !== "false" || b.getAttribute("aria-selected") === "true" || b.disabled;
@@ -222,11 +227,11 @@ const SOURCE = String.raw`
     var all = [];
     var seen = {};
     var complete = true;
-    var sizes = [];
+    var read = 0;
     function keep() {
       var fresh = 0;
       var now = cards();
-      sizes.push(now.length);
+      read++;
       if (missed) complete = false;
       now.forEach(function (c) {
         if (seen[c.id]) return;
@@ -256,20 +261,22 @@ const SOURCE = String.raw`
     }
     if (all.length > MAX) all = all.slice(0, MAX);
     if (all.length >= MAX) complete = false;
-    // Every page but the last is full, and no page was left beyond the last one read.
-    for (var k = 0; k < sizes.length - 1; k++) if (sizes[k] !== sizes[0]) complete = false;
-    if (sizes[sizes.length - 1] > sizes[0] || lastPage() > sizes.length) complete = false;
-    if (!sure && sizes.length > 1 && pageButton(1)) {
+    // Pages may be uneven (ads that left the portal have no card): the next page's button decides.
+    if (pageButton(read + 1)) complete = false;
+    if (!sure && read > 1 && pageButton(1)) {
       var bn = signature();
       pageButton(1).click();
       if (!(await settle(bn, 12000)) || keep()) complete = false;
     }
+    // The total written on the page, when there is one, has the last word.
+    var said = declared();
+    if (said) complete = all.length >= said && all.length < MAX;
     return { items: all, complete: complete };
   }
   function folderName() {
-    var generic = /^(meus )?(im[óo]veis )?favoritos$|^in[íi]cio$|^home$|^voltar$|^zap/i;
+    var generic = /^(meus )?(im[óo]veis )?favoritos$|^in[íi]cio$|^home$|^voltar$|^(meu )?zap|^menu$|^mensagens$|^filtr|^ordenar/i;
     var found = "";
-    document.querySelectorAll('h1,[aria-label*="readcrumb"] li,[class*="readcrumb"] li,[aria-label*="readcrumb"] span,main h2').forEach(function (e) {
+    document.querySelectorAll('h1,[aria-label*="readcrumb"] li,[class*="readcrumb"] li,[aria-label*="readcrumb"] span,main h2,main h3,h2').forEach(function (e) {
       if (e.closest("li") && e.closest("li").querySelector('a[href*="/imovel/"]')) return;
       var t = clip(e.innerText || e.textContent, 200).split("\n")[0].replace(/\s*\(?\d+( im[óo]ve(l|is))?\)?$/i, "").replace(/^[\s\/>›]+|[\s\/>›]+$/g, "");
       if (!found && t && t.length <= 60 && !generic.test(t)) found = t;

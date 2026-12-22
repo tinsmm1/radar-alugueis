@@ -1,5 +1,7 @@
+import Link from "next/link";
 import { Empty, Pill, Section, StatusPill } from "@/components/admin/ui";
 import { formatDateTime, formatDuration, runsHistory, uploadHistory } from "@/server/queries/admin";
+import { robotReports } from "@/server/queries/robot-report";
 import { requireAuth } from "@/auth/session";
 
 export const metadata = { title: "Execuções" };
@@ -26,10 +28,11 @@ function statsLine(stats: unknown): string {
   return parts.join(" · ");
 }
 
-export default async function RunsPage() {
+export default async function RunsPage({ searchParams }: { searchParams: Promise<{ registro?: string }> }) {
   // Each page verifies the session itself (defence in depth: the layout check alone can be skipped by partial renders).
   await requireAuth();
-  const [runs, uploads] = await Promise.all([runsHistory(30), uploadHistory(15)]);
+  const asked = (await searchParams).registro === "1";
+  const [runs, uploads, reports] = await Promise.all([runsHistory(30), uploadHistory(15), asked ? robotReports() : []]);
   return (
     <>
       <Section title="Execuções da coleta" description="Últimas 30 rodadas. Cada rodada passa por fontes, camadas, geocodificação, análise, oportunidades, notificações e retenção. Falhas de uma fonte não interrompem as demais.">
@@ -92,6 +95,18 @@ export default async function RunsPage() {
             ))}
           </ul>
         )}
+      </Section>
+      <Section title="Registro do robô" description="O que o robô do Apify informou na última busca. Ajuda a entender uma coleta que trouxe poucos anúncios.">
+        {!asked && <Link href="/admin/execucoes?registro=1#robo" className="text-sm font-medium text-primary hover:underline">Ver o registro da última busca</Link>}
+        {asked && !reports.length && <Empty>Nenhuma busca registrada.</Empty>}
+        <div id="robo" className="space-y-4">
+          {reports.map((r) => (
+            <div key={r.source} className="space-y-2 text-sm">
+              <p><b>{r.source}</b>: {r.status}{r.items != null && `, ${r.items.toLocaleString("pt-BR")} linhas`}. {r.message}</p>
+              {r.log && <pre className="max-h-96 overflow-auto rounded-lg border bg-muted/40 p-3 text-xs whitespace-pre-wrap">{r.log}</pre>}
+            </div>
+          ))}
+        </div>
       </Section>
     </>
   );

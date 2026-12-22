@@ -2,11 +2,11 @@ import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { listings, sources } from "@/db/schema";
+import { listings, propertyTracking, sources } from "@/db/schema";
 import { draftToListing, purchaseVerdict } from "@/domain/extract-listing";
 import type { NormalizedListing } from "@/domain/listing";
 import { scrubContacts } from "@/domain/text";
-import { applySync, extractZapItem, MAX_FAVORITES, readSyncState, stageForFolder, SYNC_BATCH, zapFolderSchema, zapItemSchema, type Excluded, type SyncState, type ZapItem } from "@/domain/zap-favorites";
+import { applySync, extractZapItem, MAX_FAVORITES, folderStage, readSyncState, stageForFolder, SYNC_BATCH, zapFolderSchema, zapItemSchema, type Excluded, type SyncState, type ZapItem } from "@/domain/zap-favorites";
 import { favouritesMoved } from "../follow/notify";
 import { importSource, startTracking, storeImported } from "./store";
 
@@ -53,7 +53,8 @@ export async function importFavorites({ folder, items }: z.output<typeof batchSc
     raws[item.id] = { pasta: folder.name, cartao: cardOf(item), andar: draft.floor };
   }
   const stored = await storeImported(source, accepted, raws, excluded.length);
-  const stage = stageForFolder(folder.name);
+  const [row] = await getDb().select({ state: sources.assessment }).from(sources).where(eq(sources.id, source.id));
+  const stage = folderStage(readSyncState(row?.state), folder);
   const tracked = await startTracking([...stored.propertyOf.values()].map((propertyId) => ({ propertyId, stage, folder: folder.name })));
   return { accepted: accepted.map((l) => l.externalId), excluded, created: stored.created, updated: stored.updated, tracked };
 }
@@ -61,7 +62,7 @@ export async function importFavorites({ folder, items }: z.output<typeof batchSc
 const goneIds = (s: SyncState) => new Set(Object.values(s.folders).flatMap((f) => f.removed.map((r) => r.id)));
 
 /** Closes the sync of a folder: counts, exclusions and what left the favourites since the last one. */
-export async function finishFavorites(input: z.output<typeof finishSchema>): Promise<{ removed: number }> {
+export async function finishFavorites(input: z.output<typeof finishSchema>): Promise<{ removed: number; stage: string }> {
   const done = await getDb().transaction(async (tx) => {
     const [row] = await tx.select({ id: sources.id, state: sources.assessment }).from(sources).where(eq(sources.key, "zap-favoritos")).for("update");
     if (!row) throw new Error("Import source missing: zap-favoritos");
@@ -70,8 +71,31 @@ export async function finishFavorites(input: z.output<typeof finishSchema>): Pro
     await tx.update(sources).set({ assessment: next }).where(eq(sources.id, row.id));
     const was = goneIds(prev);
     const now = goneIds(next);
-    return { removed: next.folders[input.folder.id].removed.length, left: [...now].filter((id) => !was.has(id)), back: [...was].filter((id) => !now.has(id) && input.seen.includes(id)) };
+    return { stage: folderStage(next, input.folder), removed: next.folders[input.folder.id].removed.length, left: [...now].filter((id) => !was.has(id)), back: [...was].filter((id) => !now.has(id) && input.seen.includes(id)) };
   });
   await favouritesMoved(done.left, done.back);
-  return { removed: done.removed };
+  return { removed: done.removed, stage: done.stage };
+}
+
+export const folderStageSchema = z.object({ id: z.string().max(64), stage: z.enum(["quero_visitar", "analise"]) });
+
+/**
+ * The owner says what a folder means. Its homes still in one of the two first stages follow;
+ * what already moved on (visit, proposal, discard) stays, and "quero visitar" wins for a home in two folders.
+ */
+export async function setFolderStage({ id, stage }: z.output<typeof folderStageSchema>): Promise<number> {
+  return getDb().transaction(async (tx) => {
+    const [row] = await tx.select({ id: sources.id, state: sources.assessment }).from(sources).where(eq(sources.key, "zap-favoritos")).for("update");
+    const state = readSyncState(row?.state);
+    const folder = state.folders[id];
+    if (!row || !folder) return 0;
+    const next: SyncState = { ...state, folders: { ...state.folders, [id]: { ...folder, stage } } };
+    await tx.update(sources).set({ assessment: next }).where(eq(sources.id, row.id));
+    const wanted = new Set(Object.values(next.folders).filter((f) => (f.stage ?? stageForFolder(f.name)) === "quero_visitar").flatMap((f) => f.ids));
+    const move = stage === "quero_visitar" ? folder.ids : folder.ids.filter((x) => !wanted.has(x));
+    if (!move.length) return 0;
+    const homes = tx.select({ id: listings.propertyId }).from(listings).where(and(eq(listings.sourceId, row.id), inArray(listings.externalId, move)));
+    const moved = await tx.update(propertyTracking).set({ stage, updatedAt: new Date() }).where(and(inArray(propertyTracking.propertyId, homes), eq(propertyTracking.stage, stage === "quero_visitar" ? "analise" : "quero_visitar"))).returning({ id: propertyTracking.propertyId });
+    return moved.length;
+  });
 }

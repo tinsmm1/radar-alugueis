@@ -4,14 +4,14 @@ import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ListingDraft } from "@/domain/extract-listing";
-import { stageForFolder, ZAP_ORIGIN, type Excluded } from "@/domain/zap-favorites";
-import { STAGE_LABEL } from "@/domain/tracking";
+import { ZAP_ORIGIN, type Excluded } from "@/domain/zap-favorites";
 import { FINISHED, HELLO, NEEDS_LOGIN } from "@/lib/bookmarklet";
 import { batches, messageSchema, type ItemsMessage } from "@/lib/import-messages";
 import { finishFavoritesSync, importFavoritesBatch, previewPage } from "@/server/actions/import";
 import { DraftForm } from "./draft-form";
+import { FolderStage } from "./folder-stage";
 
-type Done = { name: string; total: number; saved: number; created: number; updated: number; removed: number; excluded: Excluded[]; complete: boolean; note: string };
+type Done = { id: string; name: string; total: number; saved: number; created: number; updated: number; removed: number; excluded: Excluded[]; complete: boolean; note: string; stage: string };
 type State =
   | { kind: "esperando" }
   | { kind: "sem-ligacao" }
@@ -53,7 +53,7 @@ export function Receiver({ logged, from }: { logged: boolean; from: string | nul
       }
       const end = await finishFavoritesSync({ folder: m.pasta, seen: m.itens.map((i) => i.id), complete: m.completo, details: m.itens.filter((i) => i.page).length, ...sum });
       if (!end.ok) return setState({ kind: "erro", text: end.error, retry: m });
-      setState({ kind: "pronto", result: { name: m.pasta.name, total, saved: sum.accepted.length, created: sum.created, updated: sum.updated, removed: end.data.removed, excluded: sum.excluded, complete: m.completo, note: m.aviso } });
+      setState({ kind: "pronto", result: { id: m.pasta.id, name: m.pasta.name, total, saved: sum.accepted.length, created: sum.created, updated: sum.updated, removed: end.data.removed, excluded: sum.excluded, complete: m.completo, note: m.aviso, stage: end.data.stage } });
       tell(FINISHED);
     } catch {
       setState({ kind: "erro", text: "A conexão com o Radar falhou. Tente salvar de novo.", retry: m });
@@ -155,7 +155,7 @@ function View({ state, retry, onSaved }: { state: Exclude<State, { kind: "sem-li
     case "lendo":
       return <Card title={state.name ? `Pasta ${state.name}` : "Lendo a página"}><p>{state.text}. Deixe a outra aba aberta.</p><Progress done={state.done} total={state.total} /></Card>;
     case "salvando":
-      return <Card title={`${state.total.toLocaleString("pt-BR")} ${state.total === 1 ? "imóvel" : "imóveis"} na pasta ${state.name}`}><p>Salvando no Radar. Os novos entram como {STAGE_LABEL[stageForFolder(state.name)]}.</p><Progress done={state.done} total={state.total} /></Card>;
+      return <Card title={`${state.total.toLocaleString("pt-BR")} ${state.total === 1 ? "imóvel" : "imóveis"} na pasta ${state.name}`}><p>Salvando no Radar.</p><Progress done={state.done} total={state.total} /></Card>;
     case "erro":
       return <Card title="Não deu certo"><p role="alert">{state.text}</p>{state.retry && <Button className="mt-4" onClick={() => retry(state.retry!)}>Tentar salvar de novo</Button>}</Card>;
     case "previa":
@@ -168,9 +168,10 @@ function View({ state, retry, onSaved }: { state: Exclude<State, { kind: "sem-li
         <Card title={`Pasta ${r.name} sincronizada`}>
           <p><b className="text-foreground">{r.saved.toLocaleString("pt-BR")} de {r.total.toLocaleString("pt-BR")}</b> imóveis no Radar: {r.created.toLocaleString("pt-BR")} {r.created === 1 ? "novo" : "novos"} e {r.updated.toLocaleString("pt-BR")} {r.updated === 1 ? "atualizado" : "atualizados"}. A análise de localização continua sozinha.</p>
           {r.note && <p className="mt-2 text-amber-800">{r.note} Entraram os dados dos cartões.</p>}
-          {!r.complete && <p className="mt-2 text-amber-800">Nem todas as páginas da pasta foram lidas. Clique no botão de novo para completar.</p>}
+          {!r.complete && <p className="mt-2 text-amber-800">Os {r.total.toLocaleString("pt-BR")} imóveis lidos estão salvos. Só não deu para confirmar se a pasta tem mais. Compare com o total que aparece no ZAP.</p>}
           {r.removed > 0 && <p className="mt-2">{r.removed.toLocaleString("pt-BR")} {r.removed === 1 ? "imóvel saiu" : "imóveis saíram"} dos favoritos do ZAP. Nada foi apagado do Radar.</p>}
           {r.excluded.length > 0 && <div className="mt-3"><p className="font-medium text-foreground">Ficaram de fora:</p><ul className="mt-1 list-disc space-y-1 pl-5">{r.excluded.map((e) => <li key={e.id}><a href={e.url} target="_blank" rel="noreferrer" className="hover:underline">{e.title}</a>: {e.reason}</li>)}</ul></div>}
+          <FolderStage id={r.id} initial={r.stage} />
           <Button asChild className="mt-4"><Link href="/importar">Ver a sincronização</Link></Button>
         </Card>
       );

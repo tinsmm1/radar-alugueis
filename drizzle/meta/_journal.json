@@ -85,6 +85,13 @@
       "when": 1797904188530,
       "tag": "0011_robo_direto",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797931851801,
+      "tag": "0012_trava_coleta",
+      "breakpoints": true
     }
   ]
 }

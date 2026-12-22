@@ -32,6 +32,9 @@ export function stageForFolder(name: string): TrackStage {
   return /^(quero )?visitar( \d+)?$/.test(normalizeText(name)) ? "quero_visitar" : "analise";
 }
 
+/** What the owner chose for this folder wins over its name (the portal's page does not always show the name). */
+export const folderStage = (state: SyncState, folder: ZapFolder): TrackStage => state.folders[folder.id]?.stage ?? stageForFolder(folder.name);
+
 /** Card + page → draft. What the card shows wins (it is this listing for sure); the page fills in the rest. */
 export function extractZapItem(item: ZapItem): ListingDraft {
   const areaM2 = parseArea((/\d[\d.,]*/.exec(item.area) ?? [""])[0]);
@@ -69,7 +72,7 @@ function emptyPage(url: string): PageSnapshot {
 /** State of the favourites folders, kept on the source row between syncs. */
 const excludedSchema = z.object({ id: z.string(), title: z.string(), url: z.string(), reason: z.string() });
 export const folderStateSchema = z.object({
-  name: z.string(), at: z.string(), total: z.number(), created: z.number(), updated: z.number(), complete: z.boolean(), details: z.number(),
+  name: z.string(), /** Stage of its homes, chosen by the owner. */ stage: z.enum(["quero_visitar", "analise"]).optional(), at: z.string(), total: z.number(), created: z.number(), updated: z.number(), complete: z.boolean(), details: z.number(),
   /** Accepted listings seen in the folder: what the next sync compares with. */
   ids: z.array(z.string()), excluded: z.array(excludedSchema),
   /** Accepted before and no longer in any folder. */
@@ -101,6 +104,6 @@ export function applySync(state: SyncState, s: FolderSync): SyncState {
   // Still in the folder but not importable now (price withheld, for instance): it stays a member.
   const ids = [...new Set([...s.accepted, ...(prev?.ids ?? []).filter((id) => seen.has(id)), ...(s.complete ? [] : gone)])];
   const folders = Object.fromEntries(Object.entries(state.folders).map(([id, f]) => [id, { ...f, removed: f.removed.filter((r) => !seen.has(r.id)) }]));
-  folders[s.folder.id] = { name: s.folder.name, at: s.at, total: s.seen.length, created: s.created, updated: s.updated, details: s.details, complete: s.complete, ids, excluded: s.excluded, removed: removed.slice(-100) };
+  folders[s.folder.id] = { name: s.folder.name, ...(prev?.stage && { stage: prev.stage }), at: s.at, total: s.seen.length, created: s.created, updated: s.updated, details: s.details, complete: s.complete, ids, excluded: s.excluded, removed: removed.slice(-100) };
   return { kind: "zap-sync", folders };
 }

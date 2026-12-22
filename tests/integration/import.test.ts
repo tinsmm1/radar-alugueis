@@ -10,7 +10,7 @@ import { zapItemSchema } from "@/domain/zap-favorites";
 const safeFetch = vi.fn();
 vi.mock("@/server/http", async (orig) => ({ ...(await orig<typeof import("@/server/http")>()), safeFetch }));
 const { ensureSeeded } = await import("@/server/settings");
-const { importFavorites, finishFavorites } = await import("@/server/import/favorites");
+const { importFavorites, finishFavorites, setFolderStage } = await import("@/server/import/favorites");
 const { previewUrl, saveLink, confirmedSchema } = await import("@/server/import/link");
 const { importStatus } = await import("@/server/queries/import-status");
 const { storeListings } = await import("@/server/collect/source-run");
@@ -70,10 +70,25 @@ describe("bringing properties in", () => {
   it("reports properties that left the favourites and keeps them", async () => {
     await importFavorites({ folder: visitar, items: [item("6000000002", { location: "Sion, Belo Horizonte", street: "Rua Grão Mogol" })] });
     await finish(visitar, ["2928330430", "6000000002"]);
-    expect(await finish(visitar, ["2928330430"])).toEqual({ removed: 1 });
+    expect(await finish(visitar, ["2928330430"])).toEqual({ removed: 1, stage: "quero_visitar" });
     const status = await importStatus();
     expect(status.folders[0]).toMatchObject({ name: "Visitar", total: 1, removed: [{ id: "6000000002" }] });
     expect(status.folders[0].removed[0].propertyId).toBe((await property("6000000002")).p.id);
+  });
+
+  it("the owner says what a folder means: its homes follow, except what already moved on", async () => {
+    const nameless = { id: "pasta-sem-nome", name: "Meu Zap" };
+    await importFavorites({ folder: nameless, items: [item("7000000001", { location: "Sion, Belo Horizonte", street: "Rua Pium-i" })] });
+    await finish(nameless, ["7000000001", "2928330430"]);
+    expect((await property("7000000001")).t.stage).toBe("analise");
+    expect(await setFolderStage({ id: nameless.id, stage: "quero_visitar" })).toBe(1);
+    expect((await property("7000000001")).t.stage).toBe("quero_visitar");
+    expect((await property("2928330430")).t.stage).toBe("visitado");
+    // The next syncs keep the choice, whatever the name read on the page.
+    await importFavorites({ folder: nameless, items: [item("7000000002", { location: "Serra, Belo Horizonte", street: "Rua do Ouro" })] });
+    expect((await property("7000000002")).t.stage).toBe("quero_visitar");
+    await finish(nameless, ["7000000001", "7000000002"]);
+    expect((await importStatus()).folders.find((x) => x.id === nameless.id)?.stage).toBe("quero_visitar");
   });
 
   it("previews a link, reports a refusal and saves what the owner confirmed", async () => {

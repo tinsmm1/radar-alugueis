@@ -82,6 +82,13 @@ export const notifications = pgTable(
   (t) => [uniqueIndex("notifications_dedup").on(t.dedupKey), index("notifications_created").on(t.createdAt)],
 );
 
+/** Lease of the collection step in progress (src/server/run-lock.ts). */
+export const runLocks = pgTable("run_locks", {
+  key: text("key").primaryKey(),
+  token: text("token").notNull(),
+  until: timestamp("until", { withTimezone: true }).notNull(),
+});
+
 /** Fixed-window counters for login attempts and API rate limiting. */
 export const rateLimits = pgTable("rate_limits", {
   key: text("key").primaryKey(),

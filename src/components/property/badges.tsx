@@ -74,12 +74,14 @@ export function PrecisionBadge({ precision }: { precision: string | null }) {
 
 export const SOURCE_LABEL: Record<string, string> = { demo: "Demonstração A", "demo-b": "Demonstração B", planilha: "Planilha", manual: "Manual", "zap-favoritos": "Favoritos do ZAP", link: "Link adicionado" };
 
+const sourceLabel = (k: string) => SOURCE_LABEL[k] ?? (/^apify.*zap/.test(k) ? "ZAP Imóveis" : k.replace(/^(feed|apify)-/, "").replace(/-/g, " "));
+
 export function SourceBadges({ keys }: { keys: string[] }) {
   return (
     <>
-      {keys.map((k) => (
+      {[...new Set(keys.map(sourceLabel))].map((k) => (
         <Badge key={k} variant="secondary" className="h-5 rounded-md px-1.5 text-[11px] font-normal">
-          {SOURCE_LABEL[k] ?? k.replace(/^feed-/, "").replace(/-/g, " ")}
+          {k}
         </Badge>
       ))}
     </>

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { extractListing, type ListingDraft } from "@/domain/extract-listing";
 import { pageSnapshotSchema } from "@/domain/page-snapshot";
 import { FetchError } from "../http";
-import { batchSchema, finishFavorites, finishSchema, importFavorites } from "../import/favorites";
+import { batchSchema, finishFavorites, finishSchema, folderStageSchema, importFavorites, setFolderStage } from "../import/favorites";
 import { confirmedSchema, previewUrl, saveLink, type ConfirmedDraft, type LinkPreview } from "../import/link";
 import { processLater } from "../import/process";
 import { hit } from "../rate-limit";
@@ -57,4 +57,9 @@ export async function finishFavoritesSync(input: unknown) {
     processLater();
     return done;
   }, "/");
+}
+
+/** What a favourites folder means: "quero visitar" or "em análise". */
+export async function chooseFolderStage(input: z.input<typeof folderStageSchema>) {
+  return runAction("chooseFolderStage", async () => ({ moved: await setFolderStage(parse(folderStageSchema, input)) }), "/");
 }
