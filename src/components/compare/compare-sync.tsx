@@ -25,7 +25,7 @@ export function CompareSync({ urlIds }: { urlIds: number[] }) {
       }
     }
     if (local !== url) {
-      router.replace(local ? `${pathname}?ids=${encodeURIComponent(local)}` : pathname, { scroll: false });
+      router.replace(local ? `${pathname}?ids=${local}` : pathname, { scroll: false });
     }
   }, [local, url, urlIds, set, router, pathname]);
   return null;

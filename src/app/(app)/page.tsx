@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowRight, PartyPopper, Search, TrendingDown } from "lucide-react";
+import { AddByLink } from "@/components/import/add-by-link";
+import { SyncStatus } from "@/components/import/sync-status";
+import { HuntSummary } from "@/components/tracking/hunt-summary";
 import { Photo, PropertyCardView, relativeTime } from "@/components/property/card";
 import { requireAuth } from "@/auth/session";
 import { searchHref, SEARCH_PATH } from "@/domain/filters";
@@ -76,8 +79,12 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         </div>
       )}
 
-      {/* INTEGRATOR: <HuntSummary /> (team funil) goes here, full width. */}
-      {/* INTEGRATOR: <AddByLink /> and <SyncStatus /> (team imp) go here, side by side on wide screens. */}
+      <HuntSummary />
+      <section aria-labelledby="adicionar" className="space-y-3 rounded-xl border bg-card p-4">
+        <h2 id="adicionar" className="text-sm font-semibold">Adicionar um imóvel pelo link</h2>
+        <AddByLink />
+        <SyncStatus compact />
+      </section>
 
       {drops.length > 0 && (
         <section className="space-y-3">

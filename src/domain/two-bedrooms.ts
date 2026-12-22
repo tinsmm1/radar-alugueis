@@ -29,7 +29,7 @@ export function twoBedroomCase(evaluation: unknown): string[] | null {
   if (typeof e.score !== "number" || e.score < MIN_SCORE || !Array.isArray(e.parts)) return null;
   // The "imovel" part of the first grades measured data quality, not the state of the home: it only
   // counts next to the location part of the current grade.
-  const current = e.parts.some((p) => p?.key === "localizacao");
+  const current = e.parts.some((p) => (p?.key as string) === "localizacao");
   const reasons = e.parts.filter((p) => p && p.max > 0 && p.points / p.max >= STRONG && p.key in REASON && (p.key !== "imovel" || current)).map((p) => REASON[p.key]);
   return reasons.length ? [...new Set(reasons)] : null;
 }

@@ -81,6 +81,8 @@ export const ADAPTERS: Record<string, Adapter> = {
   },
   planilha: { scheduled: false, label: "Planilha CSV enviada pelo dono" },
   manual: { scheduled: false, label: "Cadastro manual" },
+  "zap-favoritos": { scheduled: false, label: "Favoritos do ZAP enviados pelo dono" },
+  link: { scheduled: false, label: "Link enviado pelo dono" },
   demo: { scheduled: false, label: "Dados de demonstração" },
   portal: {
     scheduled: true,
@@ -99,6 +101,8 @@ export async function ensureSources(): Promise<void> {
     .values([
       { key: "planilha", adapter: "planilha", name: "Planilhas enviadas", status: "ativa" },
       { key: "manual", adapter: "manual", name: "Cadastro manual", status: "ativa" },
+      { key: "zap-favoritos", adapter: "zap-favoritos", name: "Favoritos do ZAP", status: "ativa" },
+      { key: "link", adapter: "link", name: "Links adicionados", status: "ativa" },
       ...PORTALS.map((p) => ({ key: p.key, adapter: "portal", name: p.name, status: "pendente", assessment: p.assessment, url: p.assessment.site })),
     ])
     .onConflictDoNothing({ target: sources.key });

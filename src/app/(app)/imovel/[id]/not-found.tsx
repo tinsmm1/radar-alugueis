@@ -9,7 +9,7 @@ export default function PropertyNotFound() {
       <h1 className="text-lg font-semibold">Imóvel não encontrado</h1>
       <p className="text-sm text-muted-foreground">O imóvel pode ter sido removido pela política de retenção ou o endereço está incorreto.</p>
       <Button asChild>
-        <Link href="/">Voltar à busca</Link>
+        <Link href="/buscar">Voltar à busca</Link>
       </Button>
     </div>
   );

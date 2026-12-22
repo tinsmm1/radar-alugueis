@@ -36,6 +36,7 @@ Vercel Cron (backup) ───────────────────�
 | `src/server/search.ts` | Every filter as SQL (`whereFor`), sorts (`orderFor`), list/map/stats/facets queries and saved-search matching, all by mode. |
 | `src/server/http.ts` | The only outbound HTTP client (SSRF guard, caps, User-Agent). |
 | `src/app/` | Pages and routes; `(app)` requires a session (`requireAuth`), `src/proxy.ts` redirects signed-out visitors. |
+| `src/server/tracking/`, `src/components/tracking/` | Purchase funnel: `mutations.ts` (stage and visit rules, locked per property), `merge.ts` (follow-up survives deduplication), `queries.ts` (board, agenda, overview). Pure rules in `src/domain/{tracking,visits,board,broker,compare,access}.ts`; visit times are São Paulo wall clock, stored as instants. |
 | `src/components/` | `ui/` (shadcn), `shell/`, `property/` (shared card and badges), feature folders per page. |
 
 ## Data model

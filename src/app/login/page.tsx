@@ -1,14 +1,15 @@
 import { redirect } from "next/navigation";
 import { getAuthMode, isAuthenticated } from "@/auth/session";
+import { safeNext } from "@/auth/crypto";
 import { Logo } from "@/components/shell/logo";
 import { LoginForm } from "./login-form";
 
 export const metadata = { title: "Entrar" };
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
-  if (await isAuthenticated()) redirect("/");
-  const mode = await getAuthMode().catch(() => null);
   const next = (await searchParams).next;
+  if (await isAuthenticated()) redirect(safeNext(next));
+  const mode = await getAuthMode().catch(() => null);
   return (
     <div className="flex min-h-dvh items-center justify-center bg-gradient-to-b from-accent/60 to-background px-4">
       <div className="w-full max-w-sm rounded-2xl border bg-card p-7 shadow-sm">

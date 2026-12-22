@@ -9,7 +9,7 @@ import { useFilterNav } from "./use-filter-nav";
 
 export type Facets = { bairros: Facet[]; regionais: Facet[]; fontes: string[] };
 
-const SOURCE_NAME: Record<string, string> = { demo: "Demonstração A", "demo-b": "Demonstração B", planilha: "Planilhas", manual: "Cadastro manual" };
+const SOURCE_NAME: Record<string, string> = { demo: "Demonstração A", "demo-b": "Demonstração B", planilha: "Planilhas", manual: "Cadastro manual", "zap-favoritos": "Favoritos do ZAP", link: "Links adicionados" };
 
 function counts(f: Filter) {
   const n = (...v: unknown[]) => v.filter((x) => (Array.isArray(x) ? x.length > 0 : x != null && x !== false && x !== "")).length;

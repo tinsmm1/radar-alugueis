@@ -2,8 +2,9 @@ import "server-only";
 import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { favorites, listings, possibleDuplicates, priceHistory, properties, sources } from "@/db/schema";
+import { mergeTracking } from "../tracking/merge";
 import { iptuPerMonth } from "@/domain/cost";
-import { groupDuplicates, type DedupCandidate } from "@/domain/dedup";
+import { adKeyOf, groupDuplicates, type DedupCandidate } from "@/domain/dedup";
 import { dropBp } from "@/domain/lifecycle";
 import { pricePerM2 } from "@/domain/purchase";
 import type { IptuPeriod } from "@/domain/listing";
@@ -38,7 +39,7 @@ export async function regroup(touched: number[]): Promise<{ ids: number[]; opene
     const candidates: DedupCandidate[] = live.map((r) => ({
       id: r.id, type: r.type, street: r.street, number: r.number, neighborhood: r.neighborhood, areaM2: r.areaM2, bedrooms: r.bedrooms, suites: r.suites,
       bathrooms: r.bathrooms, parking: r.parking, rentCents: r.rentCents, salePriceCents: r.salePriceCents, lat: r.lat, lng: r.lng, preciseLocation: r.lat != null && !r.addressHidden,
-      title: r.title, description: r.description, features: r.features,
+      title: r.title, description: r.description, features: r.features, adKey: adKeyOf(r.url),
     }));
     const { groups, possible } = groupDuplicates(candidates);
     const current = new Map(live.map((r) => [r.id, r.propertyId]));
@@ -58,6 +59,7 @@ export async function regroup(touched: number[]): Promise<{ ids: number[]; opene
         dirty.add(old);
         await db.execute(sql`insert into favorites (list_id, property_id, note, created_at) select list_id, ${target}, note, created_at from favorites where property_id = ${old} on conflict do nothing`);
         await db.execute(sql`insert into price_watches (property_id, mode, target_cents, start_price_cents, notified_price_cents, notified_at, created_at) select ${target}, mode, target_cents, start_price_cents, notified_price_cents, notified_at, created_at from price_watches where property_id = ${old} on conflict do nothing`);
+        await mergeTracking(old, target);
         // The merged-away property keeps nothing that would hold it alive as a ghost.
         const emptied = sql`not exists (select 1 from listings l where l.property_id = ${old})`;
         await db.execute(sql`delete from favorites where property_id = ${old} and ${emptied}`);
@@ -100,7 +102,7 @@ export async function refreshProperties(ids: number[]): Promise<number[]> {
       .where(eq(listings.propertyId, id))
       .orderBy(asc(listings.id));
     if (!rows.length) {
-      const [fav] = await db.select({ n: sql<number>`(count(*) + (select count(*) from price_watches w where w.property_id = ${id}))::int` }).from(favorites).where(eq(favorites.propertyId, id));
+      const [fav] = await db.select({ n: sql<number>`(count(*) + (select count(*) from price_watches w where w.property_id = ${id}) + (select count(*) from property_tracking t where t.property_id = ${id}))::int` }).from(favorites).where(eq(favorites.propertyId, id));
       if (!fav?.n) await db.delete(properties).where(eq(properties.id, id));
       else await db.update(properties).set({ status: "indisponivel", listingCount: 0, updatedAt: new Date() }).where(eq(properties.id, id));
       continue;

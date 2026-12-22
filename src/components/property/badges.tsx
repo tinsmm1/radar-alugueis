@@ -72,7 +72,7 @@ export function PrecisionBadge({ precision }: { precision: string | null }) {
   );
 }
 
-export const SOURCE_LABEL: Record<string, string> = { demo: "Demonstração A", "demo-b": "Demonstração B", planilha: "Planilha", manual: "Manual" };
+export const SOURCE_LABEL: Record<string, string> = { demo: "Demonstração A", "demo-b": "Demonstração B", planilha: "Planilha", manual: "Manual", "zap-favoritos": "Favoritos do ZAP", link: "Link adicionado" };
 
 export function SourceBadges({ keys }: { keys: string[] }) {
   return (
