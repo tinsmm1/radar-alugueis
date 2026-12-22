@@ -17,7 +17,7 @@ import { deliverPending } from "../notify/deliver";
 import { ADAPTERS } from "../sources/registry";
 import { refreshOpportunities } from "./opportunities";
 import { refreshCommutes } from "../commute/refresh";
-import { refreshPlaces } from "../places/refresh";
+import { refreshPlaces, refreshRoutes } from "../places/refresh";
 import { missingNamedRoads } from "../places/around";
 import { applyRetention } from "./retention";
 import { collectSource } from "./source-run";
@@ -25,7 +25,9 @@ import { collectSource } from "./source-run";
 export type Trigger = "github" | "vercel" | "manual";
 /** Run opened by an import (favourites, pasted link): processes what arrived, never collects sources. */
 const IMPORT_TRIGGER = "importacao";
-export const STAGES = ["fontes", "camadas", "geocodificar", "analisar", "locais", "deslocamento", "oportunidades", "notificar", "retencao", "concluido"] as const;
+export const STAGES = ["fontes", "camadas", "geocodificar", "analisar", "locais", "deslocamento", "oportunidades", "notificar", "rotas", "retencao", "concluido"] as const;
+/** The stage that waits for the route service gives up after this and leaves the rest to the next run. */
+const ROUTES_LIMIT_MS = 40 * 60_000;
 export type Stage = (typeof STAGES)[number];
 export type StepResult = { runId: number; stage: Stage; more: boolean; note: string };
 
@@ -130,6 +132,18 @@ async function work(stage: Stage, runId: number, deadline: number, stats: Record
       stats.emails = r.email;
       stats.telegram = r.telegram;
       return { done: true, note: `${r.email} por e-mail, ${r.telegram} por Telegram` };
+    }
+    case "rotas": {
+      // Real routes arriving after the grades: measured again, then graded again. Bounded per run.
+      stats.rotasDesde ??= Date.now();
+      const r = Date.now() - Number(stats.rotasDesde) > ROUTES_LIMIT_MS ? { updated: 0, done: true, note: "rotas a pé continuam na próxima coleta" } : await refreshRoutes(deadline);
+      stats.rotas = Number(stats.rotas ?? 0) + r.updated;
+      if (!r.done) return { done: false, note: r.note };
+      if (Number(stats.rotas) > 0) {
+        if (Date.now() > deadline - 10_000) return { done: false, note: "notas a atualizar com as rotas" };
+        stats.oportunidades = (await refreshOpportunities()).withSignals;
+      }
+      return { done: true, note: r.note };
     }
     case "retencao": {
       stats.retencao = await applyRetention();

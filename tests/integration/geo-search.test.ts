@@ -28,8 +28,8 @@ describe("geography and search", () => {
     await db.insert(urbanFeatures).values({ kind: "metro", name: "Estação Teste", geom: sql`ST_SetSRID(ST_MakePoint(-43.9472, -19.9), 4326)` } as never);
     const s = (await db.insert(sources).values({ key: "geo-src", adapter: "planilha", name: "geo", status: "ativa" }).returning())[0];
     await storeListings(s, [
-      L("in-flood", { neighborhood: "Funcionários", street: "Rua A", number: "1", lat: -19.9, lng: -43.95, features: ["elevador", "piscina"], rentCents: 300_000 }),
-      L("dry", { neighborhood: "Lourdes", street: "Rua B", number: "2", lat: -19.93, lng: -43.94, bedrooms: 3, areaM2: 100, rentCents: 500_000, advertiserType: "proprietario" }),
+      L("in-flood", { neighborhood: "Funcionários", street: "Rua A", number: "1", lat: -19.90001, lng: -43.95001, features: ["elevador", "piscina"], rentCents: 300_000 }),
+      L("dry", { neighborhood: "Lourdes", street: "Rua B", number: "2", lat: -19.93001, lng: -43.94001, bedrooms: 3, areaM2: 100, rentCents: 500_000, advertiserType: "proprietario" }),
       L("no-loc", { neighborhood: "Centro", rentCents: 150_000, condoCents: null }),
     ], {}, { fullSnapshot: false });
   });

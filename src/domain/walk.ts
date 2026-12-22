@@ -57,15 +57,51 @@ export function groupNearby(items: ReadonlyArray<{ kind: PlaceKind; place: Nearb
   return { academia: best >= PER_KIND ? [...gyms.slice(0, PER_KIND - 1), gyms[best]] : gyms.slice(0, PER_KIND), supermercado: top("supermercado"), drogaria: top("drogaria"), shopping: top("shopping") };
 }
 
-/** OSRM table answer (one source) → one walk per destination; null where there is no route. */
-export function parseOsrmTable(raw: unknown, destinations: number): Array<Walk | null> | null {
+/** OSRM table answer → one row per origin, one walk per destination; null where there is no route. */
+export function parseOsrmTable(raw: unknown, origins: number, destinations: number): Array<Array<Walk | null>> | null {
   const t = raw as { code?: string; distances?: unknown[][]; durations?: unknown[][] } | null;
-  const ds = t?.distances?.[0];
-  const ts = t?.durations?.[0];
-  // The first column is the source itself.
-  if (t?.code !== "Ok" || !Array.isArray(ds) || !Array.isArray(ts) || ds.length !== destinations + 1 || ts.length !== destinations + 1) return null;
-  return ds.slice(1).map((d, i) => {
-    const s = ts[i + 1];
-    return typeof d === "number" && typeof s === "number" && d >= 0 && s >= 0 ? { distanceM: Math.round(d), durationS: Math.round(s) } : null;
-  });
+  const complete = (m: unknown): m is unknown[][] => Array.isArray(m) && m.length === origins && m.every((r) => Array.isArray(r) && r.length === destinations);
+  if (t?.code !== "Ok" || !complete(t.distances) || !complete(t.durations)) return null;
+  const { distances, durations } = t;
+  return distances.map((row, o) =>
+    row.map((d, i) => {
+      const s = durations[o][i];
+      return typeof d === "number" && typeof s === "number" && d >= 0 && s >= 0 ? { distanceM: Math.round(d), durationS: Math.round(s) } : null;
+    }),
+  );
+}
+
+type Point = { lat: number; lng: number };
+/** ~600 m cells walked in a snake, so consecutive homes share most of their places. */
+const CELL = 0.006;
+export function byNeighbourhood(a: Point, b: Point): number {
+  const cell = (p: Point) => [Math.floor(p.lat / CELL), Math.floor(p.lng / CELL)];
+  const [ay, ax] = cell(a);
+  const [by, bx] = cell(b);
+  return ay - by || (ay % 2 ? bx - ax : ax - bx);
+}
+
+/** Coordinates one table request may carry (origins plus destinations). */
+export const TABLE_POINTS = 100;
+export type TablePlan<H> = { homes: H[]; origins: string[]; targets: string[] };
+
+/** Groups consecutive homes into requests; each home brings its position and the places still to measure. */
+export function planTables<H extends { origin: string; missing: readonly string[] }>(homes: readonly H[], max = TABLE_POINTS): TablePlan<H>[] {
+  const plans: TablePlan<H>[] = [];
+  let origins = new Set<string>();
+  let targets = new Set<string>();
+  let group: H[] = [];
+  const close = () => {
+    if (group.length) plans.push({ homes: group, origins: [...origins], targets: [...targets] });
+    [group, origins, targets] = [[], new Set(), new Set()];
+  };
+  for (const h of homes) {
+    const size = new Set([...origins, h.origin]).size + new Set([...targets, ...h.missing]).size;
+    if (group.length && size > max) close();
+    group.push(h);
+    origins.add(h.origin);
+    for (const m of h.missing) targets.add(m);
+  }
+  close();
+  return plans;
 }

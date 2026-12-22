@@ -142,7 +142,7 @@ export default async function PropertyPage({ params, searchParams }: PageProps<"
               {p.lat != null && p.lng != null ? (
                 <>
                   <MiniMap lat={p.lat} lng={p.lng} approximate={approximate} />
-                  <p className="text-xs text-muted-foreground">{approximate ? "Círculo: localização aproximada (centro do bairro ou endereço oculto pela fonte)." : "Posição do endereço informado."}</p>
+                  <p className="text-xs text-muted-foreground">{p.geoPrecision === "rua" ? "Posição aproximada pela rua: a fonte não informa o ponto exato." : approximate ? "Círculo: localização aproximada (centro do bairro ou endereço oculto pela fonte)." : "Posição do endereço informado."}</p>
                 </>
               ) : (
                 <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">Ainda sem localização no mapa: o endereço será localizado na próxima coleta.</p>

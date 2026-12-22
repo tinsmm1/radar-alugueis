@@ -8,6 +8,12 @@ export function insideBh(lat: number, lng: number): boolean {
   return lat >= BH_BBOX.south && lat <= BH_BBOX.north && lng >= BH_BBOX.west && lng <= BH_BBOX.east;
 }
 
+/** Coordinates cut to 3 decimals (about 70 m off): how portals hide the exact address of an ad. */
+export function isRounded(lat: number, lng: number): boolean {
+  const whole = (v: number) => Math.abs(v * 1000 - Math.round(v * 1000)) < 1e-4;
+  return whole(lat) && whole(lng);
+}
+
 /** Great-circle distance in metres. */
 export function haversine(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 6_371_000;

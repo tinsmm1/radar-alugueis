@@ -111,7 +111,7 @@ export function assertPublicUrl(raw: string): URL {
  * Outbound GET/POST for feeds and public data: SSRF-guarded on every hop (manual redirects,
  * connect-time DNS check), size cap, timeout and an identifying User-Agent.
  */
-export async function safeFetch(raw: string, opts: SafeFetchOptions = {}): Promise<{ url: string; status: number; contentType: string; body: Buffer }> {
+export async function safeFetch(raw: string, opts: SafeFetchOptions = {}): Promise<{ url: string; status: number; contentType: string; body: Buffer; retryAfter?: string | null }> {
   const maxBytes = opts.maxBytes ?? 4 * 1024 * 1024;
   const deadline = AbortSignal.timeout(opts.timeoutMs ?? 30_000);
   let url = assertPublicUrl(raw);
@@ -145,7 +145,7 @@ export async function safeFetch(raw: string, opts: SafeFetchOptions = {}): Promi
         chunks.push(Buffer.from(chunk));
       }
     }
-    return { url: url.toString(), status: res.status, contentType: res.headers.get("content-type") ?? "", body: Buffer.concat(chunks) };
+    return { url: url.toString(), status: res.status, contentType: res.headers.get("content-type") ?? "", body: Buffer.concat(chunks), retryAfter: res.headers.get("retry-after") };
   }
   throw new FetchError("Redirecionamentos demais.");
 }

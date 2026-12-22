@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { parseCoordinate, parseCoordinatePair } from "./geo";
+import { isRounded, parseCoordinate, parseCoordinatePair } from "./geo";
+
+describe("rounded coordinates", () => {
+  it("3 decimals or fewer in both axes", () => {
+    expect(isRounded(-19.941, -43.964)).toBe(true);
+    expect(isRounded(-19.94, -43.9)).toBe(true);
+    expect(isRounded(-19.94141, -43.964)).toBe(false);
+    expect(isRounded(-19.94101, -43.96444)).toBe(false);
+  });
+});
 
 describe("parseCoordinate", () => {
   it("reads decimal and degree formats", () => {
