@@ -38,6 +38,10 @@ export function BoardFilters({ items, filter: f, onChange, sort, onSort }: { ite
         <input type="checkbox" checked={f.gymOnFoot} onChange={(e) => set({ gymOnFoot: e.target.checked })} className="size-4 accent-primary" />
         Academia a até {WALK_LIMIT_M} m a pé
       </label>
+      <label className="col-span-2 flex h-9 items-center gap-2 text-sm">
+        <input type="checkbox" checked={f.dropped} onChange={(e) => set({ dropped: e.target.checked })} className="size-4 accent-primary" />
+        Baixou de preço
+      </label>
       {active && <button type="button" onClick={() => onChange(EMPTY_BOARD_FILTER)} className="h-9 text-left text-sm font-medium text-primary hover:underline">Limpar filtros</button>}
     </div>
   );

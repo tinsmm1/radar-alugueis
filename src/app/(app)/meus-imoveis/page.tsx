@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CalendarDays, ListChecks } from "lucide-react";
 import { requireAuth } from "@/auth/session";
+import { CheckReminder } from "@/components/follow/check-reminder";
 import { Board } from "@/components/tracking/board";
 import { TrackFavorites } from "@/components/tracking/track-favorites";
 import { Button } from "@/components/ui/button";
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 export default async function MyPropertiesPage({ searchParams }: PageProps<"/meus-imoveis">) {
   await requireAuth();
-  const [{ etapa }, items, waiting] = await Promise.all([searchParams, boardItems(), untrackedFavorites()]);
+  const [{ etapa, baixou }, items, waiting] = await Promise.all([searchParams, boardItems(), untrackedFavorites()]);
   const stage = isStage(etapa) ? etapa : null;
   return (
     <div className="mx-auto max-w-[1700px] space-y-4 px-4 py-6 lg:px-6">
@@ -26,6 +27,7 @@ export default async function MyPropertiesPage({ searchParams }: PageProps<"/meu
           <Button asChild variant="outline" className="h-9"><Link href="/agenda"><CalendarDays /> Agenda de visitas</Link></Button>
         </div>
       </div>
+      <CheckReminder />
       {items.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed bg-card px-6 py-16 text-center">
           <ListChecks className="size-10 text-muted-foreground" />
@@ -35,7 +37,7 @@ export default async function MyPropertiesPage({ searchParams }: PageProps<"/meu
         </div>
       ) : (
         // A new stage in the URL opens its tab even when the page is already mounted.
-        <Board key={stage ?? ""} items={items} now={new Date()} initialStage={stage} />
+        <Board key={`${stage ?? ""}${baixou ?? ""}`} items={items} now={new Date()} initialStage={stage} dropped={baixou === "1"} />
       )}
     </div>
   );

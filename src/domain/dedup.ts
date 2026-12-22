@@ -145,6 +145,14 @@ export function groupDuplicates(items: DedupCandidate[]): { groups: number[][]; 
     parent.set(x, r);
     return r;
   };
+  // The same ad from two sources is one property even when they disagree on bairro or bedrooms.
+  const byAd = new Map<string, number>();
+  for (const it of items) {
+    if (!it.adKey) continue;
+    const first = byAd.get(it.adKey);
+    if (first == null) byAd.set(it.adKey, it.id);
+    else parent.set(find(it.id), find(first));
+  }
   const possible: Array<[number, number, number]> = [];
   const blocks = new Map<string, DedupCandidate[]>();
   for (const it of items) {

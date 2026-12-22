@@ -6,7 +6,8 @@ import { listings, sources } from "@/db/schema";
 import { draftToListing, purchaseVerdict } from "@/domain/extract-listing";
 import type { NormalizedListing } from "@/domain/listing";
 import { scrubContacts } from "@/domain/text";
-import { applySync, extractZapItem, MAX_FAVORITES, readSyncState, stageForFolder, SYNC_BATCH, zapFolderSchema, zapItemSchema, type Excluded, type ZapItem } from "@/domain/zap-favorites";
+import { applySync, extractZapItem, MAX_FAVORITES, readSyncState, stageForFolder, SYNC_BATCH, zapFolderSchema, zapItemSchema, type Excluded, type SyncState, type ZapItem } from "@/domain/zap-favorites";
+import { favouritesMoved } from "../follow/notify";
 import { importSource, startTracking, storeImported } from "./store";
 
 export const batchSchema = z.object({ folder: zapFolderSchema, items: z.array(zapItemSchema).min(1).max(SYNC_BATCH) });
@@ -57,13 +58,20 @@ export async function importFavorites({ folder, items }: z.output<typeof batchSc
   return { accepted: accepted.map((l) => l.externalId), excluded, created: stored.created, updated: stored.updated, tracked };
 }
 
+const goneIds = (s: SyncState) => new Set(Object.values(s.folders).flatMap((f) => f.removed.map((r) => r.id)));
+
 /** Closes the sync of a folder: counts, exclusions and what left the favourites since the last one. */
 export async function finishFavorites(input: z.output<typeof finishSchema>): Promise<{ removed: number }> {
-  return getDb().transaction(async (tx) => {
+  const done = await getDb().transaction(async (tx) => {
     const [row] = await tx.select({ id: sources.id, state: sources.assessment }).from(sources).where(eq(sources.key, "zap-favoritos")).for("update");
     if (!row) throw new Error("Import source missing: zap-favoritos");
-    const next = applySync(readSyncState(row.state), { ...input, at: new Date().toISOString() });
+    const prev = readSyncState(row.state);
+    const next = applySync(prev, { ...input, at: new Date().toISOString() });
     await tx.update(sources).set({ assessment: next }).where(eq(sources.id, row.id));
-    return { removed: next.folders[input.folder.id].removed.length };
+    const was = goneIds(prev);
+    const now = goneIds(next);
+    return { removed: next.folders[input.folder.id].removed.length, left: [...now].filter((id) => !was.has(id)), back: [...was].filter((id) => !now.has(id) && input.seen.includes(id)) };
   });
+  await favouritesMoved(done.left, done.back);
+  return { removed: done.removed };
 }

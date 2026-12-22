@@ -3,6 +3,7 @@ import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { favorites, listings, possibleDuplicates, priceHistory, properties, sources } from "@/db/schema";
 import { mergeTracking } from "../tracking/merge";
+import { adTwins, latestOfEachAd } from "./same-ad";
 import { costPerM2, monthlyCost } from "@/domain/cost";
 import { adKeyOf, groupDuplicates, type DedupCandidate } from "@/domain/dedup";
 import { dropBp } from "@/domain/lifecycle";
@@ -26,8 +27,9 @@ const NORMALIZED_NEIGHBORHOOD = sql`trim(regexp_replace(lower(unaccent(coalesce(
  * merged properties (and price watches) move to the surviving one. Returns the refreshed
  * properties and those that started being offered in a mode (for "novo" notifications).
  */
-export async function regroup(touched: number[]): Promise<{ ids: number[]; opened: Opened[] }> {
-  if (!touched.length) return { ids: [], opened: [] };
+export async function regroup(touched: number[]): Promise<{ ids: number[]; opened: Opened[]; merged: Array<[from: number, to: number]> }> {
+  if (!touched.length) return { ids: [], opened: [], merged: [] };
+  const merged: Array<[number, number]> = [];
   const db = getDb();
   const seeds = await db.select({ neighborhood: listings.neighborhood, bedrooms: listings.bedrooms, propertyId: listings.propertyId }).from(listings).where(inArray(listings.id, touched));
   const blocks = new Set(seeds.map((s) => `${normalizeText(s.neighborhood)}|${s.bedrooms ?? "?"}`));
@@ -40,6 +42,7 @@ export async function regroup(touched: number[]): Promise<{ ids: number[]; opene
       .select()
       .from(listings)
       .where(and(sql`${NORMALIZED_NEIGHBORHOOD} = ${nb}`, bd === "?" ? isNull(listings.bedrooms) : eq(listings.bedrooms, Number(bd))));
+    rows.push(...(await adTwins(rows)));
     const live = rows.filter((r) => r.status !== "indisponivel" || r.propertyId == null);
     const candidates: DedupCandidate[] = live.map((r) => ({
       id: r.id, type: r.type, street: r.street, number: r.number, neighborhood: r.neighborhood, areaM2: r.areaM2, bedrooms: r.bedrooms, suites: r.suites,
@@ -65,8 +68,10 @@ export async function regroup(touched: number[]): Promise<{ ids: number[]; opene
         await db.execute(sql`insert into favorites (list_id, property_id, note, created_at) select list_id, ${target}, note, created_at from favorites where property_id = ${old} on conflict do nothing`);
         await db.execute(sql`insert into price_watches (property_id, mode, target_cents, start_price_cents, notified_price_cents, notified_at, created_at) select ${target}, mode, target_cents, start_price_cents, notified_price_cents, notified_at, created_at from price_watches where property_id = ${old} on conflict do nothing`);
         await mergeTracking(old, target);
+        merged.push([old, target]);
         // The merged-away property keeps nothing that would hold it alive as a ghost.
         const emptied = sql`not exists (select 1 from listings l where l.property_id = ${old})`;
+        await db.execute(sql`update notifications set property_id = ${target} where property_id = ${old} and ${emptied}`);
         await db.execute(sql`delete from favorites where property_id = ${old} and ${emptied}`);
         await db.execute(sql`delete from price_watches where property_id = ${old} and ${emptied}`);
       }
@@ -76,17 +81,17 @@ export async function regroup(touched: number[]): Promise<{ ids: number[]; opene
     if (possible.length) await db.insert(possibleDuplicates).values(possible.map(([a, b, score]) => ({ a, b, score }))).onConflictDoNothing();
   }
   const opened = await refreshProperties([...dirty]);
-  return { ids: [...dirty], opened };
+  return { ids: [...dirty], opened, merged };
 }
 
 export type Opened = { propertyId: number; mode: "aluguel" | "compra" };
 
 /**
- * Last two distinct values of one price column of a listing: the current value, the one before
+ * Last two distinct values of one price column of an ad (its listings): the current value, the one before
  * it and when the current value first appeared (another column changing does not hide a drop).
  */
-async function lastChange(listingId: number, col: typeof priceHistory.rentCents | typeof priceHistory.salePriceCents): Promise<{ prev: number; current: number; at: Date } | null> {
-  const rows = await getDb().select({ v: col, at: priceHistory.observedAt }).from(priceHistory).where(and(eq(priceHistory.listingId, listingId), sql`${col} is not null`)).orderBy(desc(priceHistory.observedAt), desc(priceHistory.id)).limit(60);
+async function lastChange(listingIds: number[], col: typeof priceHistory.rentCents | typeof priceHistory.salePriceCents): Promise<{ prev: number; current: number; at: Date } | null> {
+  const rows = await getDb().select({ v: col, at: priceHistory.observedAt }).from(priceHistory).where(and(inArray(priceHistory.listingId, listingIds), sql`${col} is not null`)).orderBy(desc(priceHistory.observedAt), desc(priceHistory.id)).limit(60);
   let i = 1;
   while (i < rows.length && rows[i].v === rows[0].v) i++;
   return i < rows.length ? { prev: Number(rows[i].v), current: Number(rows[0].v), at: rows[i - 1].at } : null;
@@ -123,8 +128,11 @@ export async function refreshProperties(ids: number[]): Promise<Opened[]> {
     const byRent = (a: (typeof ls)[number], b: (typeof ls)[number]) => rank(a) - rank(b) || (a.rentCents ?? Infinity) - (b.rentCents ?? Infinity) || b.lastSeenAt.getTime() - a.lastSeenAt.getTime();
     const bySale = (a: (typeof ls)[number], b: (typeof ls)[number]) => rank(a) - rank(b) || (a.salePriceCents ?? Infinity) - (b.salePriceCents ?? Infinity) || b.lastSeenAt.getTime() - a.lastSeenAt.getTime();
     const eligible = (l: (typeof ls)[number]) => rank(l) <= Math.max(best, 1);
-    const rentOffer = ls.filter((l) => eligible(l) && l.purposes.includes("aluguel") && l.rentCents != null).sort(byRent)[0] ?? null;
-    const saleOffer = ls.filter((l) => eligible(l) && l.purposes.includes("compra") && l.salePriceCents != null).sort(bySale)[0] ?? null;
+    // Of the same ad read by two sources only the latest reading is an offer.
+    const { current, adOf } = await latestOfEachAd(ls);
+    const sameAd = (l: (typeof ls)[number]) => ls.filter((x) => adOf(x) === adOf(l)).map((x) => x.id);
+    const rentOffer = current.filter((l) => eligible(l) && l.purposes.includes("aluguel") && l.rentCents != null).sort(byRent)[0] ?? null;
+    const saleOffer = current.filter((l) => eligible(l) && l.purposes.includes("compra") && l.salePriceCents != null).sort(bySale)[0] ?? null;
     const canonical = rentOffer ?? saleOffer ?? [...pool].sort(byRent)[0];
     const costSource = rentOffer ?? saleOffer ?? canonical;
     const cost = monthlyCost({ rentCents: rentOffer?.rentCents ?? null, condoCents: costSource.condoCents, iptuCents: costSource.iptuCents, iptuPeriod: costSource.iptuPeriod as IptuPeriod | null, otherFeesCents: costSource.otherFeesCents });
@@ -133,9 +141,9 @@ export async function refreshProperties(ids: number[]): Promise<Opened[]> {
     const ids = ls.map((l) => l.id);
     const firstOf = async (col: typeof priceHistory.rentCents | typeof priceHistory.salePriceCents) =>
       (await db.select({ v: col }).from(priceHistory).where(and(inArray(priceHistory.listingId, ids), sql`${col} is not null`)).orderBy(asc(priceHistory.observedAt)).limit(1))[0]?.v ?? null;
-    const hist = rentOffer ? await lastChange(rentOffer.id, priceHistory.rentCents) : null;
+    const hist = rentOffer ? await lastChange(sameAd(rentOffer), priceHistory.rentCents) : null;
     const drop = hist ? dropBp(hist.prev, hist.current) : null;
-    const saleHist = saleOffer ? await lastChange(saleOffer.id, priceHistory.salePriceCents) : null;
+    const saleHist = saleOffer ? await lastChange(sameAd(saleOffer), priceHistory.salePriceCents) : null;
     const saleDrop = saleHist ? dropBp(saleHist.prev, saleHist.current) : null;
     const first = { rent: await firstOf(priceHistory.rentCents) };
     const firstSale = await firstOf(priceHistory.salePriceCents);

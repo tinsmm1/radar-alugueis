@@ -9,6 +9,8 @@ import { geocodePending } from "../geo/geocode";
 import { loadOsmStep } from "../geo/osm";
 import { loadRegionais } from "../geo/regionais";
 import { loadSgbLayer } from "../geo/sgb";
+import { catchUpFollowed } from "../follow/notify";
+import { rereadLinks } from "../follow/reread";
 import { checkPriceTargets } from "../notify/events";
 import { evChargerMatches, profileMatches } from "../notify/profile-alerts";
 import { deliverPending } from "../notify/deliver";
@@ -75,7 +77,9 @@ async function work(stage: Stage, runId: number, deadline: number, stats: Record
         done.add(s.id);
         stats[`fonte:${s.key}`] = r.status;
       }
-      return { done: true, note: "fontes concluídas" };
+      const links = await rereadLinks(deadline);
+      if (links.read) stats.linksRelidos = Number(stats.linksRelidos ?? 0) + links.read;
+      return { done: !links.remaining, note: links.remaining ? `links: faltam ${links.remaining}` : "fontes concluídas" };
     }
     case "camadas": {
       for (let key = await dueLayer(); key; key = await dueLayer()) {
@@ -120,6 +124,7 @@ async function work(stage: Stage, runId: number, deadline: number, stats: Record
       return { done: true, note: "oportunidades atualizadas" };
     }
     case "notificar": {
+      stats.acompanhados = await catchUpFollowed();
       stats.precoAlvo = await checkPriceTargets();
       stats.perfil = await profileMatches();
       stats.carregador = await evChargerMatches();
