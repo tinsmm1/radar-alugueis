@@ -48,7 +48,8 @@ export function whereFor(f: Filter, opts: { ignoreBbox?: boolean; ids?: number[]
   range(p.iptuMonthlyCents, f.iptuMin, f.iptuMax);
   range(p.salePriceCents, f.precoMin, f.precoMax);
   if (f.precoM2Max != null) c.push(lte(p.salePriceM2Cents, reais(f.precoM2Max)));
-  if (f.areaMin != null) c.push(gte(p.areaM2, f.areaMin));
+  // A home that does not state its area stays visible, as on the home page.
+  if (f.areaMin != null) c.push(sql`(${p.areaM2} is null or ${p.areaM2} >= ${f.areaMin})`);
   if (f.areaMax != null) c.push(lte(p.areaM2, f.areaMax));
   if (f.quartosMin != null) c.push(gte(p.bedrooms, f.quartosMin));
   if (f.quartosMax != null) c.push(lte(p.bedrooms, f.quartosMax));

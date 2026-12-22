@@ -92,7 +92,7 @@ describe("filters", () => {
     expect(read("precoMin=0&precoMax=650000")).toMatchObject({ precoMax: 650_000 });
     expect(read("precoMin=0").precoMin).toBeUndefined();
     expect(filterFromParams(filterToParams(EMPTY_FILTER))).toEqual(EMPTY_FILTER);
-    expect(describeFilter(read("semVaga=1"))).toBe("preço R$ 450.000 a R$ 700.000 · quartos ≥ 2 · vaga não informada · 2 quartos só se compensar");
+    expect(describeFilter(read("semVaga=1"))).toBe("preço R$ 450.000 a R$ 700.000 · área ≥ 70 m² · quartos ≥ 2 · vaga não informada · na minha região · 2 quartos só se compensar");
   });
   it("counts, describes and links", () => {
     expect(describeFilter(EMPTY_FILTER)).toBe("Todos os imóveis");
