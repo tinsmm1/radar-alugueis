@@ -13,6 +13,7 @@ const { ensureSeeded } = await import("@/server/settings");
 const { importFavorites, finishFavorites, setFolderStage } = await import("@/server/import/favorites");
 const { previewUrl, saveLink, confirmedSchema } = await import("@/server/import/link");
 const { importStatus } = await import("@/server/queries/import-status");
+const { completeNumbers } = await import("@/server/import/numbers");
 const { storeListings } = await import("@/server/collect/source-run");
 const { runProcessing } = await import("@/server/collect/run");
 
@@ -89,6 +90,19 @@ describe("bringing properties in", () => {
     expect((await property("7000000002")).t.stage).toBe("quero_visitar");
     await finish(nameless, ["7000000001", "7000000002"]);
     expect((await importStatus()).folders.find((x) => x.id === nameless.id)?.stage).toBe("quero_visitar");
+  });
+
+  it("street numbers read on the search pages complete the robot's ads and survive its next reading", async () => {
+    const db = getDb();
+    const [robot] = await db.select().from(sources).where(eq(sources.key, "robo"));
+    const ad = { ...EMPTY_LISTING, externalId: "8000000001", url: zapUrl("8000000001"), title: "Apartamento", purposes: ["compra" as const], salePriceCents: 60_000_000, areaM2: 90, bedrooms: 3, neighborhood: "Buritis", street: "Rua Iracy Manata" };
+    await storeListings(robot, [ad], {}, { fullSnapshot: false });
+    expect(await completeNumbers([{ id: "8000000001", number: "133", street: "Rua Iracy Manata" }, { id: "8999999999", number: "1", street: "" }])).toBe(1);
+    expect((await property("8000000001")).p.number).toBe("133");
+    await storeListings(robot, [{ ...ad, salePriceCents: 59_000_000 }], {}, { fullSnapshot: false });
+    expect((await property("8000000001")).p).toMatchObject({ number: "133", salePriceCents: 59_000_000 });
+    // Known already: nothing to fill, nothing replaced.
+    expect(await completeNumbers([{ id: "8000000001", number: "999", street: "" }])).toBe(0);
   });
 
   it("previews a link, reports a refusal and saves what the owner confirmed", async () => {

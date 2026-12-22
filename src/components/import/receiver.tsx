@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import type { ListingDraft } from "@/domain/extract-listing";
 import { ZAP_ORIGIN, type Excluded } from "@/domain/zap-favorites";
 import { FINISHED, HELLO, NEEDS_LOGIN } from "@/lib/bookmarklet";
-import { batches, messageSchema, type ItemsMessage } from "@/lib/import-messages";
-import { finishFavoritesSync, importFavoritesBatch, previewPage } from "@/server/actions/import";
+import { batches, messageSchema, NUMBERS_BATCH, type ItemsMessage, type NumbersMessage } from "@/lib/import-messages";
+import { finishFavoritesSync, importFavoritesBatch, previewPage, saveNumbers } from "@/server/actions/import";
 import { DraftForm } from "./draft-form";
 import { FolderStage } from "./folder-stage";
 
@@ -20,6 +20,7 @@ type State =
   | { kind: "salvando"; name: string; done: number; total: number }
   | { kind: "previa"; draft: ListingDraft }
   | { kind: "erro"; text: string; retry?: ItemsMessage }
+  | { kind: "numeros"; read: number; done: number; completed: number; note: string; over: boolean }
   | { kind: "salvo"; propertyId: number | null; created: boolean }
   | { kind: "pronto"; result: Done };
 
@@ -60,6 +61,20 @@ export function Receiver({ logged, from }: { logged: boolean; from: string | nul
     }
   }, [tell]);
 
+  const numbers = useCallback(async (m: NumbersMessage) => {
+    const read = m.itens.length;
+    let completed = 0;
+    setState({ kind: "numeros", read, done: 0, completed, note: m.aviso, over: false });
+    for (let i = 0; i < read; i += NUMBERS_BATCH) {
+      const res = await saveNumbers(m.itens.slice(i, i + NUMBERS_BATCH)).catch(() => null);
+      if (!res?.ok) return setState({ kind: "erro", text: res ? res.error : "A conexão com o Radar falhou. Clique no botão de novo na página do ZAP." });
+      completed += res.data.completed;
+      setState({ kind: "numeros", read, done: Math.min(read, i + NUMBERS_BATCH), completed, note: m.aviso, over: false });
+    }
+    setState({ kind: "numeros", read, done: read, completed, note: m.aviso, over: true });
+    tell(FINISHED);
+  }, [tell]);
+
   useEffect(() => {
     const opener = openerOf();
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -81,6 +96,10 @@ export function Receiver({ logged, from }: { logged: boolean; from: string | nul
         if (ev.origin !== ZAP_ORIGIN) return;
         busy.current = true;
         await save(m);
+      } else if (m.tipo === "numeros") {
+        if (ev.origin !== ZAP_ORIGIN) return;
+        busy.current = true;
+        await numbers(m);
       } else {
         busy.current = true;
         setState({ kind: "lendo", name: null, text: "Organizando os dados da página", done: 0, total: 0 });
@@ -105,7 +124,7 @@ export function Receiver({ logged, from }: { logged: boolean; from: string | nul
       clearTimeout(timer);
       window.removeEventListener("message", receive);
     };
-  }, [from, logged, save, tell]);
+  }, [from, logged, numbers, save, tell]);
 
   if (state.kind === "sem-ligacao") {
     return (
@@ -156,6 +175,14 @@ function View({ state, retry, onSaved }: { state: Exclude<State, { kind: "sem-li
       return <Card title={state.name ? `Pasta ${state.name}` : "Lendo a página"}><p>{state.text}. Deixe a outra aba aberta.</p><Progress done={state.done} total={state.total} /></Card>;
     case "salvando":
       return <Card title={`${state.total.toLocaleString("pt-BR")} ${state.total === 1 ? "imóvel" : "imóveis"} na pasta ${state.name}`}><p>Salvando no Radar.</p><Progress done={state.done} total={state.total} /></Card>;
+    case "numeros":
+      return (
+        <Card title={state.over ? "Endereços completados" : "Completando os endereços"}>
+          <p>{state.read.toLocaleString("pt-BR")} anúncios com número lidos no ZAP. <b className="text-foreground">{state.completed.toLocaleString("pt-BR")}</b> {state.completed === 1 ? "imóvel ganhou" : "anúncios do Radar ganharam"} o número.</p>
+          {state.note && <p className="mt-2 text-amber-800">{state.note} O que foi lido está salvo. Tente de novo mais tarde para completar.</p>}
+          {!state.over && <Progress done={state.done} total={state.read} />}
+        </Card>
+      );
     case "erro":
       return <Card title="Não deu certo"><p role="alert">{state.text}</p>{state.retry && <Button className="mt-4" onClick={() => retry(state.retry!)}>Tentar salvar de novo</Button>}</Card>;
     case "previa":

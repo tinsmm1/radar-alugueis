@@ -236,6 +236,13 @@ describe("walking analysis pipeline", () => {
     expect(await streets({ naRegiao: true })).toHaveLength(9);
     expect(await streets({ academiaMax: 5000 })).toContain("Avenida Teste");
     expect(await streets({ academiaMax: 5000 })).not.toContain("Rua Oculta");
+    // Only chains: the same homes when a chain is near, none when its gym is independent.
+    const tier = (t: string) => getDb().execute(sql`update properties set places_summary = jsonb_set(places_summary, '{nearby,academia}', (select jsonb_agg(g || jsonb_build_object('tier', ${t}::text)) from jsonb_array_elements(places_summary#>'{nearby,academia}') g)) where street = 'Avenida Teste'`);
+    await tier("rede");
+    expect(await streets({ academiaTipo: "rede", academiaMax: 5000 })).toContain("Avenida Teste");
+    await tier("independente");
+    expect(await streets({ academiaTipo: "rede", academiaMax: 5000 })).not.toContain("Avenida Teste");
+    expect(await streets({ academiaTipo: "todas", academiaMax: 5000 })).toContain("Avenida Teste");
     expect(await streets({ semBarulho: true })).toEqual(expect.arrayContaining(["Rua Oculta", "Rua Sem Ponto"]));
     expect(await streets({ semBarulho: true })).not.toContain("Avenida Teste");
     expect(await streets({ vilaMin: 50 })).not.toContain("Rua Oculta");

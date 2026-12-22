@@ -44,6 +44,7 @@ export default async function ImportPage({ searchParams }: PageProps<"/importar"
                 <li>Entre no ZAP e abra <a href={`${ZAP_ORIGIN}/favoritos/`} target="_blank" rel="noreferrer" className="font-medium text-primary hover:underline">Favoritos</a>.</li>
                 <li>Abra uma pasta, por exemplo Visitar, e clique no botão. O Radar passa por todas as páginas da pasta e lê cada anúncio, com calma. Deixe a aba do ZAP aberta até terminar.</li>
                 <li>A pasta <b className="text-foreground">Visitar</b> entra como Quero visitar. As outras entram como Em análise. O que você já acompanha não muda de etapa.</li>
+                <li>Para completar o <b className="text-foreground">número dos endereços</b>, abra <a href={`${ZAP_ORIGIN}/venda/apartamentos/mg+belo-horizonte/`} target="_blank" rel="noreferrer" className="font-medium text-primary hover:underline">qualquer busca de venda do ZAP</a> e clique no botão. Ele passa pelos seus bairros sozinho.</li>
                 <li>Repita em cada pasta. Para um anúncio avulso, de qualquer site, abra o anúncio e clique no mesmo botão.</li>
               </ol>
             </div>

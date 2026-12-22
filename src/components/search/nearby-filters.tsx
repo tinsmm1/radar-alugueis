@@ -10,6 +10,10 @@ export function NearbyFilters() {
       <SwitchRow id="na-regiao" label="Na minha região" hint="De Lourdes ao Buritis, com os bairros internos e vizinhos." checked={f.naRegiao} onChange={(v) => update({ naRegiao: v })} />
       <Field label="Academia a pé" hint="Distância pelas ruas. Imóveis sem posição confiável ficam de fora.">
         <ChoiceChips value={f.academiaMax} options={[[300, "até 300 m"], [600, "até 600 m"], [900, "até 900 m"]]} onChange={(v) => update({ academiaMax: v })} />
+        <div className="mt-2">
+          <ChoiceChips value={f.academiaTipo ?? "todas"} options={[["todas", "Todas as academias"], ["rede", "Só de rede"]]} onChange={(v) => update({ academiaTipo: v === "rede" ? "rede" : undefined })} />
+        </div>
+        {f.academiaTipo === "rede" && <p className="mt-1.5 text-xs text-muted-foreground">Smart Fit, Contorno do Corpo, Pratique, Bluefit, Selfit, Bodytech e redes locais{f.academiaMax == null ? ", a até 600 m a pé" : ""}.</p>}
       </Field>
       <Field label="Localização (mínima)">
         <ChoiceChips value={f.localMin} options={[["excelente", "Excelente"], ["boa", "Boa ou melhor"], ["regular", "Regular ou melhor"]]} onChange={(v) => update({ localMin: v })} />

@@ -16,7 +16,7 @@ function counts(f: Filter) {
   const n = (...v: unknown[]) => v.filter((x) => (Array.isArray(x) ? x.length > 0 : x != null && x !== false && x !== "")).length;
   return {
     fin: n(f.condoMin, f.condoMax, f.iptuMin, f.iptuMax, f.custoCompleto, f.precoMin, f.precoMax, f.precoM2Max),
-    pe: n(f.academiaMax, f.localMin, f.vilaMin, f.semBarulho, f.naRegiao),
+    pe: n(f.academiaMax, f.academiaTipo === "rede", f.localMin, f.vilaMin, f.semBarulho, f.naRegiao),
     loc: n(f.bairros, f.regionais, f.perto, f.bbox),
     fis: n(f.tipos, f.areaMin, f.areaMax, f.quartosMin, f.quartosMax, f.quartosCompensam, f.suitesMin, f.banheirosMin, f.semVaga || f.vagasMin),
     car: f.caracteristicas.length,

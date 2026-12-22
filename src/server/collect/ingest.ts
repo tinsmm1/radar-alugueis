@@ -36,7 +36,7 @@ export async function ingest(sourceId: number, items: NormalizedListing[], raws:
   await getDb().transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(7400000, ${sourceId})`);
     const existing = await tx
-      .select({ id: listings.id, externalId: listings.externalId, status: listings.status, missingCount: listings.missingCount, lastSeenAt: listings.lastSeenAt, rentCents: listings.rentCents, condoCents: listings.condoCents, iptuCents: listings.iptuCents, salePriceCents: listings.salePriceCents, type: listings.type, rawId: listings.rawId })
+      .select({ id: listings.id, externalId: listings.externalId, status: listings.status, missingCount: listings.missingCount, lastSeenAt: listings.lastSeenAt, rentCents: listings.rentCents, condoCents: listings.condoCents, iptuCents: listings.iptuCents, salePriceCents: listings.salePriceCents, type: listings.type, rawId: listings.rawId, street: listings.street })
       .from(listings)
       // A partial collection only needs the rows it brings (bulk runs store thousands in batches).
       .where(opts.fullSnapshot ? eq(listings.sourceId, sourceId) : and(eq(listings.sourceId, sourceId), inArray(listings.externalId, items.map((l) => l.externalId))));
@@ -75,7 +75,8 @@ export async function ingest(sourceId: number, items: NormalizedListing[], raws:
       const changed = priceChanged(prev, l);
       await tx
         .update(listings)
-        .set({ ...columns(l), rawId: raw.id, status: "ativo", missingCount: 0, lastSeenAt: now, lastCheckedAt: now, updatedAt: now, ...(changed ? { priceChangedAt: now } : {}) })
+        // The robot brings the street without its number: the one already known stays while the street is the same.
+        .set({ ...columns(l), ...(l.number == null && l.street === prev.street ? { number: undefined } : {}), rawId: raw.id, status: "ativo", missingCount: 0, lastSeenAt: now, lastCheckedAt: now, updatedAt: now, ...(changed ? { priceChangedAt: now } : {}) })
         .where(eq(listings.id, prev.id));
       if (changed) {
         await tx.insert(priceHistory).values({ listingId: prev.id, rentCents: l.rentCents, condoCents: l.condoCents, iptuCents: l.iptuCents, totalCents: total(l), salePriceCents: l.salePriceCents, observedAt: now });

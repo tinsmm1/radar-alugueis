@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { WALK_LIMIT_M } from "./places";
 import { FEATURE_LABEL, FEATURES, PROPERTY_TYPES, TYPE_LABEL } from "./listing";
 import { parseBbox } from "./geo";
 
@@ -65,6 +66,8 @@ export const filterSchema = z.object({
   deslocamentoMax: z.int().min(5).max(180).optional(),
   /** Walking analysis: gym within these metres on foot, minimum label, distance to vilas/favelas, region, noise. */
   academiaMax: z.int().min(100).max(5000).optional(),
+  /** Which gyms count: every one, or only chains (big and local). Without a distance, chains count within WALK_LIMIT_M. */
+  academiaTipo: z.enum(["todas", "rede"]).optional(),
   localMin: z.enum(["excelente", "boa", "regular"]).optional(),
   vilaMin: z.int().min(50).max(5000).optional(),
   naRegiao: z.boolean().default(false),
@@ -104,7 +107,7 @@ const NUMBERS = [
   "precoMin", "precoMax", "precoM2Max", "deslocamentoMax", "academiaMax", "vilaMin",
 ] as const;
 const FLAGS = ["naRegiao", "semBarulho", "quartosCompensam", "reducao", "custoCompleto", "semInundacao", "oportunidades", "carregador", "semVaga", "incluirIndisponiveis", "favoritos"] as const;
-const STRINGS = ["q", "perto", "pertoNome", "bbox", "anunciante", "localizacao", "riscoMax", "notaMin", "localMin", "ordem"] as const;
+const STRINGS = ["q", "perto", "pertoNome", "bbox", "anunciante", "localizacao", "riscoMax", "notaMin", "academiaTipo", "localMin", "ordem"] as const;
 
 type Params = { get(name: string): string | null; getAll(name: string): string[] };
 
@@ -211,7 +214,7 @@ export function describeFilter(f: Filter): string {
     f.notaMin && `avaliação ${f.notaMin}${f.notaMin === "A" ? "" : " ou melhor"}`,
     f.deslocamentoMax != null && `até ${f.deslocamentoMax} min do trabalho`,
     f.naRegiao && "na minha região",
-    f.academiaMax != null && `academia a pé até ${f.academiaMax.toLocaleString("pt-BR")} m`,
+    (f.academiaMax != null || f.academiaTipo === "rede") && `academia${f.academiaTipo === "rede" ? " de rede" : ""} a pé até ${(f.academiaMax ?? WALK_LIMIT_M).toLocaleString("pt-BR")} m`,
     f.localMin && `localização ${f.localMin}${f.localMin === "excelente" ? "" : " ou melhor"}`,
     f.vilaMin != null && `a ${f.vilaMin.toLocaleString("pt-BR")} m ou mais de vilas e favelas`,
     f.semBarulho && "sem barulho alto",

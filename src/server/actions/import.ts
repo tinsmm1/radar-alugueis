@@ -5,6 +5,7 @@ import { pageSnapshotSchema } from "@/domain/page-snapshot";
 import { FetchError } from "../http";
 import { batchSchema, finishFavorites, finishSchema, folderStageSchema, importFavorites, setFolderStage } from "../import/favorites";
 import { confirmedSchema, previewUrl, saveLink, type ConfirmedDraft, type LinkPreview } from "../import/link";
+import { completeNumbers, numbersSchema } from "../import/numbers";
 import { processLater } from "../import/process";
 import { hit } from "../rate-limit";
 import { ActionError, parse, runAction } from "./run-action";
@@ -62,4 +63,13 @@ export async function finishFavoritesSync(input: unknown) {
 /** What a favourites folder means: "quero visitar" or "em análise". */
 export async function chooseFolderStage(input: z.input<typeof folderStageSchema>) {
   return runAction("chooseFolderStage", async () => ({ moved: await setFolderStage(parse(folderStageSchema, input)) }), "/");
+}
+
+/** Street numbers read by the button on a search page of the ZAP (several batches). */
+export async function saveNumbers(input: unknown) {
+  return runAction("saveNumbers", async () => {
+    const res = numbersSchema.safeParse(input);
+    if (!res.success) throw new ActionError("Os dados recebidos do ZAP não estão no formato esperado. Atualize o botão na página Importar.");
+    return { completed: await completeNumbers(res.data) };
+  }, "/");
 }

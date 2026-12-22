@@ -1,3 +1,4 @@
+import { DETAILS_SOURCE, REGION_SOURCE, regionConfig } from "./bookmarklet-readers";
 import { EXCERPT_KEYS, LIMITS } from "@/domain/page-snapshot";
 import { MAX_FAVORITES, ZAP_ORIGIN } from "@/domain/zap-favorites";
 
@@ -20,6 +21,7 @@ const SOURCE = String.raw`
   var KEYS = __KEYS__;
   var LIM = __LIMITS__;
   var MAX = __MAX__;
+  var REGION = __REGION__;
   var here = location.origin;
   var zap = here === ZAP;
   var folder = zap && /^\/favoritos\/([\w-]{8,64})\/?$/.exec(location.pathname);
@@ -284,30 +286,14 @@ const SOURCE = String.raw`
     return found;
   }
 
-  // The listing's own page, one at a time. A refusal or a check stops the reading for good.
-  async function details(items) {
-    for (var i = 0; i < items.length && !off; i++) {
-      say("lendo os detalhes: " + (i + 1) + " de " + items.length + ". Deixe esta aba aberta.");
-      post({ tipo: "progresso", texto: "Lendo os detalhes de cada anúncio", feitos: i, total: items.length });
-      if (i) await wait(700);
-      var html;
-      try {
-        var r = await fetch(items[i].url, { credentials: "same-origin" });
-        // The ad is gone: its card is enough, and the next ones can still be read.
-        if (r.status === 404 || r.status === 410) continue;
-        if (!r.ok) return "O ZAP recusou a leitura dos detalhes (HTTP " + r.status + ").";
-        html = await r.text();
-        if (r.url.indexOf(items[i].id) < 0) continue;
-      } catch (e) {
-        return "O ZAP interrompeu a leitura dos detalhes.";
-      }
-      if (html.indexOf("application/ld+json") < 0 && !/\\*"(amenities|usableAreas)\\*"/.test(html)) return "O ZAP pediu uma verificação no lugar dos detalhes.";
-      items[i].page = { url: items[i].url, title: clip((/<title[^>]*>([^<]*)/i.exec(html) || [])[1], 500), metas: {}, jsonLd: jsonLd(html).filter(function (t) { return /"(Product|Offer|Apartment|House|Residence|RealEstateListing)"/.test(t); }).slice(0, 3), images: [], text: "", excerpts: excerpts(html) };
-    }
-    return "";
-  }
-
+__SEARCH__
   (async function () {
+    if (zap && /^\/(venda|busca)(\/|$)/.test(location.pathname)) {
+      var found = await region();
+      if (found.items.length) post({ tipo: "numeros", itens: found.items, aviso: found.note });
+      else post({ tipo: "erro", texto: found.note || "Nenhum endereço encontrado. Atualize a página do ZAP e clique de novo." });
+      return;
+    }
     if (!folder) {
       say("enviando esta página. Confira os dados na janela do Radar.");
       post({ tipo: "pagina", pagina: snapshot() });
@@ -339,8 +325,8 @@ export function minify(source: string): string {
 
 /** JavaScript of the bookmarklet for the address where the Radar is open. */
 export function bookmarkletCode(appOrigin: string): string {
-  const fill: Record<string, string> = { __APP__: new URL(appOrigin).origin, __ZAP__: ZAP_ORIGIN, __KEYS__: JSON.stringify(EXCERPT_KEYS), __LIMITS__: JSON.stringify(LIMITS), __MAX__: String(MAX_FAVORITES) };
-  return minify(SOURCE).replace(/__[A-Z]+__/g, (k) => fill[k] ?? k);
+  const fill: Record<string, string> = { __APP__: new URL(appOrigin).origin, __ZAP__: ZAP_ORIGIN, __KEYS__: JSON.stringify(EXCERPT_KEYS), __LIMITS__: JSON.stringify(LIMITS), __MAX__: String(MAX_FAVORITES), __REGION__: JSON.stringify(regionConfig()) };
+  return minify(SOURCE.replace("__SEARCH__", () => DETAILS_SOURCE + REGION_SOURCE)).replace(/__[A-Z]+__/g, (k) => fill[k] ?? k);
 }
 
 /** Address of the bookmark. */

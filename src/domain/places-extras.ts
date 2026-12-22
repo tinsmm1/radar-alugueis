@@ -1,3 +1,4 @@
+import { gymTier } from "./gyms";
 import type { NearbyPlace, PlacesSummary } from "./places";
 
 /**
@@ -39,15 +40,16 @@ export const NEAREST_KINDS = ["academia", "supermercado", "drogaria"] as const;
 export type NearestKind = (typeof NEAREST_KINDS)[number];
 /** `about`: an estimate, or measured from an approximate position. */
 export type NearestPlace = { name: string; walkM: number; walkMin: number; about: boolean };
-export type Nearest = Record<NearestKind, NearestPlace | null>;
+export type Nearest = Record<NearestKind, NearestPlace | null> & { /** Nearest chain gym, when the nearest gym is not from a chain. */ rede: NearestPlace | null };
 
 /** Nearest gym, supermarket and drugstore with their names; null while the home was not analysed. */
 export function nearestOf(raw: unknown): Nearest | null {
   const s = placesOf(raw);
   if (!s) return null;
-  const first = (kind: NearestKind): NearestPlace | null => {
-    const x = (s.nearby[kind] as Array<NearbyPlace | null> | undefined)?.[0];
-    return x && num(x.walkM) != null ? { name: x.name, walkM: x.walkM, walkMin: x.walkMin, about: Boolean(s.approximate) || x.method === "estimativa" } : null;
-  };
-  return { academia: first("academia"), supermercado: first("supermercado"), drogaria: first("drogaria") };
+  const show = (x: NearbyPlace | null | undefined): NearestPlace | null =>
+    x && num(x.walkM) != null ? { name: x.name, walkM: x.walkM, walkMin: x.walkMin, about: Boolean(s.approximate) || x.method === "estimativa" } : null;
+  const first = (kind: NearestKind) => show((s.nearby[kind] as Array<NearbyPlace | null> | undefined)?.[0]);
+  const gyms = (s.nearby.academia ?? []) as Array<NearbyPlace | null>;
+  const chain = gyms.filter((g): g is NearbyPlace => g != null && gymTier(g) !== "independente").sort((a, b) => a.walkM - b.walkM)[0];
+  return { rede: chain && chain !== gyms[0] && gyms[0] && gymTier(gyms[0]) === "independente" ? show(chain) : null, academia: first("academia"), supermercado: first("supermercado"), drogaria: first("drogaria") };
 }

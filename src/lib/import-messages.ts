@@ -1,16 +1,22 @@
 import { z } from "zod";
 import { zapFolderSchema, MAX_FAVORITES, SYNC_BATCH, type ZapItem } from "@/domain/zap-favorites";
 
+/** Street number of an ad of the ZAP, read from its search results. */
+export const numberSchema = z.object({ id: z.string().regex(/^\d{8,12}$/), number: z.string().regex(/^\d{1,6}$/), street: z.string().trim().max(200) });
+export const NUMBERS_BATCH = 150;
+
 /** What the bookmarklet sends to /receber. The contents are validated in full on the server. */
 export const messageSchema = z.discriminatedUnion("tipo", [
   z.object({ tipo: z.literal("inicio"), pasta: zapFolderSchema }),
   z.object({ tipo: z.literal("progresso"), texto: z.string().max(200), feitos: z.number(), total: z.number() }),
   z.object({ tipo: z.literal("itens"), pasta: zapFolderSchema, itens: z.array(z.custom<ZapItem>((v) => typeof v === "object" && v !== null)).min(1).max(MAX_FAVORITES), completo: z.boolean(), aviso: z.string().max(300) }),
+  z.object({ tipo: z.literal("numeros"), itens: z.array(numberSchema).min(1).max(5_000), aviso: z.string().max(300) }),
   z.object({ tipo: z.literal("pagina"), pagina: z.unknown() }),
   z.object({ tipo: z.literal("erro"), texto: z.string().max(300) }),
 ]);
 export type ImportMessage = z.infer<typeof messageSchema>;
 export type ItemsMessage = Extract<ImportMessage, { tipo: "itens" }>;
+export type NumbersMessage = Extract<ImportMessage, { tipo: "numeros" }>;
 
 /** The hosting accepts requests up to 4.5 MB: batches are cut by count and by size. */
 const MAX_BATCH_CHARS = 2_500_000;

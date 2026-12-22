@@ -6,6 +6,7 @@ import { properties } from "@/db/schema";
 import { PRESET, type Filter } from "@/domain/filters";
 import { PROPERTY_TYPES } from "@/domain/listing";
 import { parseBbox } from "@/domain/geo";
+import { WALK_LIMIT_M } from "@/domain/places";
 import { bairroKey, REGION_BAIRROS } from "@/domain/region";
 import { escapeLike, normalizeText } from "@/domain/text";
 
@@ -84,7 +85,10 @@ export function whereFor(filter: Filter, opts: { ignoreBbox?: boolean; ids?: num
   if (f.semInundacao) c.push(sql`${p.analyzedAt} is not null and coalesce(${p.floodLevel}, 0) = 0`);
   if (f.notaMin) c.push(gte(p.saleEvalScore, GRADE_MIN[f.notaMin]));
   if (f.deslocamentoMax != null) c.push(sql`${p.commuteMinutes} <= ${f.deslocamentoMax}`);
-  if (f.academiaMax != null) c.push(lte(p.gymWalkM, f.academiaMax));
+  if (f.academiaTipo === "rede") {
+    c.push(sql`${p.gymWalkM} is not null and exists (select 1 from jsonb_array_elements(${p.placesSummary}#>'{nearby,academia}') g
+      where g->>'tier' in ('rede', 'rede_local') and (g->>'walkM')::numeric <= ${f.academiaMax ?? WALK_LIMIT_M})`);
+  } else if (f.academiaMax != null) c.push(lte(p.gymWalkM, f.academiaMax));
   if (f.localMin) c.push(inArray(sql`${p.placesSummary}->>'label'`, LABELS.slice(0, LABELS.indexOf(f.localMin) + 1)));
   if (f.vilaMin != null) c.push(sql`(${p.placesSummary}->'surroundings'->>'distanceM')::numeric >= ${f.vilaMin}`);
   if (f.naRegiao) c.push(sql`${inRegion} is not false`);
@@ -125,8 +129,8 @@ function sortFor(f: Filter): SQL[] {
 }
 
 /** The source hides the street and no other listing of the same home states it. */
-export const addressHidden = sql<boolean>`(exists (select 1 from listings l where l.property_id = "properties"."id" and l.address_hidden)
-  and not exists (select 1 from listings l where l.property_id = "properties"."id" and l.street is not null and not l.address_hidden))`;
+export const addressHidden = sql<boolean>`(exists (select 1 from listings l where l.property_id = "properties"."id" and l.address_hidden and l.number is null)
+  and not exists (select 1 from listings l where l.property_id = "properties"."id" and l.street is not null and (l.number is not null or not l.address_hidden)))`;
 
 export const cardColumns = {
   id: p.id, title: p.title, type: p.type, neighborhood: p.neighborhood, regional: p.regional, street: p.street, number: p.number, photo: p.photo,
@@ -142,7 +146,7 @@ export const cardColumns = {
   locationLabel: sql<string | null>`"properties"."places_summary"->>'label'`,
   /** Only the nearest gym, supermarket and drugstore, in the shape `nearestOf` reads. */
   places: sql<unknown>`case when "properties"."places_summary" is null then null else jsonb_build_object('approximate', "properties"."places_summary"->'approximate', 'nearby', jsonb_build_object(
-    'academia', jsonb_build_array("properties"."places_summary"#>'{nearby,academia,0}'), 'supermercado', jsonb_build_array("properties"."places_summary"#>'{nearby,supermercado,0}'), 'drogaria', jsonb_build_array("properties"."places_summary"#>'{nearby,drogaria,0}'))) end`,
+    'academia', "properties"."places_summary"#>'{nearby,academia}', 'supermercado', jsonb_build_array("properties"."places_summary"#>'{nearby,supermercado,0}'), 'drogaria', jsonb_build_array("properties"."places_summary"#>'{nearby,drogaria,0}'))) end`,
   addressHidden,
   /** Up to 12 photos of the listing with the most photos (card carousel). The outer column is
    *  written qualified on purpose: Drizzle renders select-list columns unqualified, and a bare

@@ -7,7 +7,7 @@ const base = [item("ferrovia", "urbano"), item("hospital"), item("supermercado")
 
 it("the gym comes first and the walking base replaces the straight-line shops", () => {
   const near = (name: string, walkM: number) => ({ name, walkM, walkMin: 4, about: false });
-  const out = withWalkItems(base, { academia: near("Smart Fit", 270), supermercado: near("EPA", 900), drogaria: null });
+  const out = withWalkItems(base, { academia: near("Smart Fit", 270), supermercado: near("EPA", 900), drogaria: null, rede: null });
   expect(out.map((i) => i.key)).toEqual(["ferrovia", "a_pe:academia", "a_pe:supermercado", "a_pe:drogaria", "hospital"]);
   expect(out[1]).toMatchObject({ level: "positivo", description: "Smart Fit a 270 m a pé (4 min)." });
   expect(out[2].level).toBe("neutro");

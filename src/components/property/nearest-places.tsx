@@ -35,15 +35,17 @@ export function NearestPlaces({ nearest, large, className }: { nearest: Nearest 
                 <p className="text-xs text-muted-foreground">{PLACE_KIND_LABEL[kind]}</p>
                 <p className="text-sm font-semibold break-words">{x?.name ?? NONE[kind]}</p>
                 {x && <p className={cn("text-sm font-semibold tabular-nums", tone)}>{metres} <span className="font-normal text-muted-foreground">({x.walkMin} min a pé)</span></p>}
+                {kind === "academia" && nearest.rede && <p className="mt-1 text-xs text-muted-foreground">De rede: <b className="font-medium text-foreground">{nearest.rede.name}</b>, {nearest.rede.about ? "cerca de " : ""}{distanceText(nearest.rede.walkM)}</p>}
               </div>
             </li>
           );
         return (
-          <li key={kind} className="flex items-center gap-1.5 text-xs">
+          <li key={kind} className={cn("flex items-center gap-1.5 text-xs", kind === "academia" && nearest.rede && "flex-wrap")}>
             <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
             <span className="sr-only">{PLACE_KIND_LABEL[kind]}: </span>
             <span className={cn("min-w-0 flex-1 truncate", !x && "text-muted-foreground")} title={x ? `${PLACE_KIND_LABEL[kind]}: ${x.name}` : undefined}>{x?.name ?? `${PLACE_KIND_LABEL[kind]}: ${NONE[kind].toLowerCase()}`}</span>
             {x && <span className={cn("shrink-0 font-semibold tabular-nums", tone)}>{metres}</span>}
+            {kind === "academia" && nearest.rede && <span className="flex w-full items-center gap-1.5 pl-5 text-muted-foreground"><span className="min-w-0 flex-1 truncate" title={`Academia de rede: ${nearest.rede.name}`}>Rede: {nearest.rede.name}</span><span className="shrink-0 font-medium tabular-nums">{nearest.rede.about ? "cerca de " : ""}{distanceText(nearest.rede.walkM)}</span></span>}
           </li>
         );
       })}
