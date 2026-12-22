@@ -8,7 +8,7 @@ import { EMPTY_RUN_STATS, EMPTY_STATE, settleRun, targetKey, type CollectRun, ty
 import { adKeyOf } from "@/domain/dedup";
 import { regionBairro } from "@/domain/region";
 import { normalizeText } from "@/domain/text";
-import { zapName } from "@/domain/zap-names";
+import { hasZapPage, zapName } from "@/domain/zap-names";
 import { logger } from "@/lib/logger";
 import { getCollectFilters } from "../collect-filters";
 import { followedAds } from "../follow/ids";
@@ -106,7 +106,8 @@ async function planNext(source: SourceRow, state: CollectState, actor: CollectAc
   const [account, activeTasks, filters, known] = await Promise.all([accountCredit(now), activeSaleTasks(), getCollectFilters(), activeByBairro(source.id)]);
   const { perItemUsd, startFeeUsd } = pricing;
   const credit = { ...account, usedUsd: usedSoFar(state, account.usedUsd, account.cycleStart) };
-  const plan = planCollect({ actor, state, filters, known, perItemUsd, startFeeUsd, ...credit, now, activeTasks, portalName: zapName });
+  const searched = { ...filters, bairros: filters.bairros.filter(hasZapPage) };
+  const plan = planCollect({ actor, state, filters: searched, known, perItemUsd, startFeeUsd, ...credit, now, activeTasks, portalName: zapName });
   const next: CollectState = {
     ...state, sweep: plan.sweep, wide: plan.wide, note: plan.reason,
     credit: { usedUsd: credit.usedUsd, limitUsd: credit.accountLimitUsd, cycleStart: credit.cycleStart.toISOString(), cycleEnd: credit.cycleEnd.toISOString(), perItemUsd, startFeeUsd, activeTasks, actor: `${robot.username}/${robot.name}`, at: now.toISOString() },

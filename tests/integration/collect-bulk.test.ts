@@ -81,6 +81,8 @@ describe("bulk collection", () => {
     const [run] = apify.runs;
     expect(run.input).toMatchObject({ business: "sale", listingType: "used", minPrice: 450_000, maxPrice: 700_000, minArea: 70, minBedrooms: 2, minParking: 2, onlyNewListings: true, includeDetails: false });
     expect(run.input.locations).toContain("Nova Suíssa, Belo Horizonte");
+    // A name the portal does not know would widen the search to the whole city.
+    expect(run.input.locations).not.toContain("Boa Viagem, Belo Horizonte");
     expect(Number(run.caps.get("maxTotalChargeUsd"))).toBeLessThan(4.5);
     // Nothing else starts while it runs.
     expect(await collect()).toEqual({ status: "ok" });
