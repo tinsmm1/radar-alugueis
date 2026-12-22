@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { detectFloor } from "./floor";
 import { PROPERTY_TYPES } from "./property-type";
 import { normalizeText, scrubContacts } from "./text";
 
@@ -117,6 +118,8 @@ export const normalizedListingSchema = z.object({
   suites: z.int().min(0).max(50).nullable(),
   bathrooms: z.int().min(0).max(50).nullable(),
   parking: z.int().min(0).max(50).nullable(),
+  /** 0 = ground floor; null = not stated. */
+  floor: z.int().min(0).max(100).nullable(),
   features: z.array(z.enum(FEATURES)),
   advertiserType: z.enum(["imobiliaria", "proprietario"]).nullable(),
   advertiserName: z.string().max(200).nullable(),
@@ -136,7 +139,7 @@ export type NormalizedListing = z.infer<typeof normalizedListingSchema>;
 export const EMPTY_LISTING: Omit<NormalizedListing, "externalId"> = {
   purposes: ["compra"], salePriceCents: null,
   url: null, title: null, description: null, type: null, rentCents: null, condoCents: null, iptuCents: null, iptuPeriod: null,
-  otherFeesCents: null, feesNote: null, areaM2: null, bedrooms: null, suites: null, bathrooms: null, parking: null, features: [],
+  otherFeesCents: null, feesNote: null, areaM2: null, bedrooms: null, suites: null, bathrooms: null, parking: null, floor: null, features: [],
   advertiserType: null, advertiserName: null, photos: [], street: null, number: null, neighborhood: null, city: null, postalCode: null,
   lat: null, lng: null, addressHidden: false,
 };
@@ -155,11 +158,11 @@ export function saleOnly(l: NormalizedListing): NormalizedListing | null {
   return { ...l, purposes: ["compra"], rentCents: null };
 }
 
-/** Fills features implied by fields (suite count, cobertura type), dedupes, and strips contact data from text. */
+/** Fills the floor stated in the text and features implied by fields (suite count, cobertura type), dedupes, and strips contact data from text. */
 export function withImpliedFeatures(l: NormalizedListing): NormalizedListing {
   const set = new Set<Feature>(l.features);
   if ((l.suites ?? 0) > 0) set.add("suite");
   if (l.type === "cobertura") set.add("cobertura");
   if (l.type === "area_privativa") set.add("area_privativa");
-  return { ...l, title: l.title && scrubContacts(l.title), description: l.description && scrubContacts(l.description), features: FEATURES.filter((f) => set.has(f)) };
+  return { ...l, floor: l.floor ?? detectFloor(l.title, l.description).floor, title: l.title && scrubContacts(l.title), description: l.description && scrubContacts(l.description), features: FEATURES.filter((f) => set.has(f)) };
 }

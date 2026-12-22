@@ -27,6 +27,12 @@ function layerQuery(key: LayerKey): { from: SQL; geom: SQL; props: SQL; toleranc
     props: sql`json_build_object('kind', u.kind, 'name', u.name)`,
     tolerance,
   });
+  const places = (kinds: string[]) => ({
+    from: sql`places pl where not pl.hidden and pl.kind in (${sql.join(kinds.map((k) => sql`${k}`), sql`, `)})`,
+    geom: sql`pl.geom`,
+    props: sql`json_build_object('kind', pl.kind, 'name', pl.name)`,
+    tolerance: 0,
+  });
   switch (key) {
     case "sgb_movimento_massa":
       // Large polygons covering most of the city: a coarser outline keeps the payload small.
@@ -48,6 +54,12 @@ function layerQuery(key: LayerKey): { from: SQL; geom: SQL; props: SQL; toleranc
       return urban(["hospital", "supermercado", "farmacia"], 0);
     case "parque":
       return urban(["parque"], 0.00005);
+    case "academias":
+      return places(["academia"]);
+    case "comercio":
+      return places(["supermercado", "drogaria", "shopping"]);
+    case "vilas":
+      return { from: sql`areas a where a.kind = 'vila_favela'`, geom: sql`a.geom`, props: sql`json_build_object('name', a.name)`, tolerance: 0.00002 };
     case "regionais":
       return { from: sql`areas a where a.kind = 'regional'`, geom: sql`a.geom`, props: sql`json_build_object('name', a.name)`, tolerance: 0.0001 };
     case "bairros":
@@ -81,3 +93,6 @@ export async function layerGeoJson(key: LayerKey, bbox: Bbox | null): Promise<st
   cache.set(cacheKey, { at: Date.now(), json });
   return json;
 }
+
+/** Drops cached layers after the owner edits places. */
+export const clearLayerCache = () => cache.clear();

@@ -4,6 +4,7 @@ import { whatsappNumber } from "@/domain/broker";
 import { checklistSchema, compactChecklist, CONDITIONS, NOTE_MAX, STAGES } from "@/domain/tracking";
 import { parseLocalDateTime } from "@/domain/visits";
 import { addVisit, dropVisit, ensureTracked, finishVisit, markSentToBroker, moveStage, moveVisit, patchTracking, trackAllFavorites } from "../tracking/mutations";
+import { recomputeLater } from "../places/recompute";
 import { ActionError, parse, runAction } from "./run-action";
 
 const id = z.int().positive();
@@ -24,7 +25,18 @@ export async function setRating(propertyId: number, value: number | null) {
 }
 
 export async function setCondition(propertyId: number, value: (typeof CONDITIONS)[number] | null) {
-  return runAction("setCondition", () => patchTracking(parse(id, propertyId), { condition: parse(z.enum(CONDITIONS).nullable(), value) }));
+  return runAction("setCondition", async () => {
+    await patchTracking(parse(id, propertyId), { condition: parse(z.enum(CONDITIONS).nullable(), value) });
+    recomputeLater();
+  });
+}
+
+/** Floor confirmed by the owner (0 = ground floor); wins over the listing's in the noise estimate. */
+export async function setFloor(propertyId: number, value: number | null) {
+  return runAction("setFloor", async () => {
+    await patchTracking(parse(id, propertyId), { floor: parse(z.int("Andar inválido.").min(0, "Andar inválido.").max(100, "Andar inválido.").nullable(), value) });
+    recomputeLater();
+  });
 }
 
 export async function setNote(propertyId: number, note: string) {

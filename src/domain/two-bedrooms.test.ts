@@ -1,20 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { twoBedroomCase } from "./two-bedrooms";
+import { twoBedroomCase, type TwoBedroomInput } from "./two-bedrooms";
 
-const part = (key: string, points: number, max: number) => ({ key, label: key, points, max });
+const none: TwoBedroomInput = { belowM2Pct: 0, salePriceCents: 60_000_000, twoBedMedianCents: 60_000_000, location: "boa", condition: null, conditionSource: null };
+const run = (over: Partial<TwoBedroomInput>) => twoBedroomCase({ ...none, ...over });
 
-describe("two bedrooms worth it", () => {
-  it("uses the case stored with the evaluation, whatever its shape", () => {
-    expect(twoBedroomCase({ twoBedroomCase: ["reformado"] })).toEqual(["reformado"]);
-    expect(twoBedroomCase({ twoBedroomCase: "ótima localização" })).toEqual(["ótima localização"]);
-    expect(twoBedroomCase({ twoBedroomCase: { worth: true, reasons: ["preço"] } })).toEqual(["preço"]);
-    for (const none of [null, false, [], { worth: false, reasons: ["preço"] }]) expect(twoBedroomCase({ twoBedroomCase: none, score: 90, parts: [part("preco", 50, 50)] })).toBeNull();
+describe("two-bedroom compensations", () => {
+  it("nothing special is not worthwhile", () => {
+    expect(run({})).toEqual({ worthwhile: false, reasons: [], strength: 0 });
+    expect(run({ belowM2Pct: null, salePriceCents: null, twoBedMedianCents: null, location: null }).worthwhile).toBe(false);
+    expect(run({ condition: "conservado", conditionSource: "dono" }).worthwhile).toBe(false);
   });
-  it("otherwise needs a good grade and a strong price, location or home", () => {
-    expect(twoBedroomCase({ score: 70, parts: [part("localizacao", 36, 40), part("preco", 10, 18), part("imovel", 7, 7)] })).toEqual(["ótima localização", "imóvel em ótimo estado"]);
-    expect(twoBedroomCase({ score: 60, parts: [part("localizacao", 40, 40)] })).toBeNull();
-    expect(twoBedroomCase({ score: 70, parts: [part("tamanho", 25, 25)] })).toBeNull();
-    expect(twoBedroomCase({ score: 80, parts: [part("imovel", 10, 10)] })).toBeNull();
-    expect([twoBedroomCase(null), twoBedroomCase("x"), twoBedroomCase({ score: 90 })]).toEqual([null, null, null]);
+  it("cheaper by at least 10%, per m² or in total", () => {
+    expect(run({ belowM2Pct: 10 }).reasons).toEqual(["10% mais barato que os de 2 quartos parecidos"]);
+    expect(run({ salePriceCents: 53_000_000 }).worthwhile).toBe(true);
+    expect(run({ belowM2Pct: 9.9 }).worthwhile).toBe(false);
+  });
+  it("a suspiciously low price is not a compensation", () => {
+    expect(run({ belowM2Pct: 40 }).worthwhile).toBe(false);
+    expect(run({ belowM2Pct: 40, salePriceCents: 50_000_000 }).worthwhile).toBe(false);
+  });
+  it("excellent location and condition count; the ad's word counts half", () => {
+    expect(run({ location: "excelente" }).strength).toBe(1);
+    expect(run({ condition: "reformado", conditionSource: "dono" })).toMatchObject({ reasons: ["reformado"], strength: 1 });
+    expect(run({ condition: "novo", conditionSource: "anuncio" })).toMatchObject({ reasons: ["novo segundo o anúncio (confira nas fotos)"], strength: 0.5 });
   });
 });

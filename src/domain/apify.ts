@@ -1,4 +1,5 @@
 import { classifyType, detectFeatures, EMPTY_LISTING, inScope, normalizedListingSchema, RENT_ONLY, saleOnly, withImpliedFeatures, type Mode, type NormalizedListing } from "./listing";
+import { parseFloor } from "./floor";
 import { parseArea, parseCount, parseMoney } from "./money";
 import { normalizeText, titleCase } from "./text";
 
@@ -176,6 +177,7 @@ export function mapApifyItem(item: Obj, fallbackMode: Mode | null): NormalizedLi
     suites: parseCount(p(item, "suites", "suítes")),
     bathrooms: parseCount(p(item, "bathrooms", "banheiros")),
     parking: parseCount(p(item, "parkingSpaces", "parking", "vagas", "garage", "garages")),
+    floor: parseFloor(p(item, "unitFloor", "floor", "andar")),
     features: detectFeatures(title, description, amenityText, allAmenities),
     advertiserType: advertiserName ? "imobiliaria" : null,
     advertiserName,

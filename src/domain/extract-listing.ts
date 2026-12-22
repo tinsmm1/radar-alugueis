@@ -236,8 +236,7 @@ export function purchaseVerdict(d: Pick<ListingDraft, "type" | "refusal" | "deal
 }
 
 /**
- * Draft → stored listing. INTEGRATOR: this is the single place where imports become a
- * NormalizedListing; once it has `floor`, pass `floor: d.floor` here (nothing else to change).
+ * Draft → stored listing: the single place where imports become a NormalizedListing.
  */
 export function draftToListing(d: ListingDraft, externalId: string, type: ImportType): NormalizedListing | null {
   const where = d.neighborhood ?? "Belo Horizonte";
@@ -246,7 +245,7 @@ export function draftToListing(d: ListingDraft, externalId: string, type: Import
     withImpliedFeatures({
       ...EMPTY_LISTING, externalId, url: d.url, title: d.title ?? made, description: d.description, type, purposes: ["compra"], salePriceCents: d.salePriceCents,
       condoCents: d.condoCents, iptuCents: d.iptuCents, iptuPeriod: d.iptuCents == null ? null : d.iptuPeriod, areaM2: d.areaM2, bedrooms: d.bedrooms, suites: d.suites,
-      bathrooms: d.bathrooms, parking: d.parking, features: d.features, photos: d.photos, street: d.street, number: d.number, neighborhood: d.neighborhood, city: d.city,
+      bathrooms: d.bathrooms, parking: d.parking, floor: d.floor, features: d.features, photos: d.photos, street: d.street, number: d.number, neighborhood: d.neighborhood, city: d.city,
       lat: d.lat, lng: d.lng, addressHidden: d.approximate,
     }),
   );

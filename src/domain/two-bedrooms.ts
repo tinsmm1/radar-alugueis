@@ -1,35 +1,53 @@
-import type { Evaluation } from "./evaluation";
+import type { LocationLabel } from "./places";
+import type { Condition } from "./tracking";
 
 /**
- * The owner looks for 3+ bedrooms. A 2-bedroom apartment is only worth showing first when
- * something makes up for it: price, location or a renovated home. The stored evaluation may bring
- * the case ready (`twoBedroomCase`); older ones are read from the parts of the grade.
+ * The ideal home has 3 bedrooms or more. One with 2 is only worthwhile with a compensation:
+ * clearly cheaper than comparable 2-bedroom homes, an excellent location, or new/renovated.
  */
-const MIN_SCORE = 65;
-/** Share of the part's points that counts as a strong point. */
-const STRONG = 0.75;
-const REASON: Record<string, string> = { preco: "bom preço frente a parecidos", localizacao: "ótima localização", conveniencia: "ótima localização", imovel: "imóvel em ótimo estado" };
+export type TwoBedroomInput = {
+  /** Price per m² below the median of comparable 2-bedroom homes (%), null when unknown or not comparable. */
+  belowM2Pct: number | null;
+  salePriceCents: number | null;
+  /** Median asking price of comparable 2-bedroom homes. */
+  twoBedMedianCents: number | null;
+  location: LocationLabel | null;
+  condition: Condition | null;
+  conditionSource: "dono" | "anuncio" | null;
+};
+/** Stored in the evaluation (search ranks 2-bedroom homes without compensation last). */
+export type TwoBedroomCase = { worthwhile: boolean; reasons: string[]; /** 0 to 3 compensations; the advertiser's word on condition counts half. */ strength: number };
 
-const strings = (v: unknown): string[] => (typeof v === "string" ? [v] : Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []).filter((s) => s.trim());
+export const CHEAPER_PCT = 10;
+/** From here on a low price is a warning sign, not a compensation (same limit as SUSPICIOUS_BELOW_PCT). */
+const SUSPICIOUS_PCT = 35;
 
-/** Why this 2-bedroom home is worth it, or null when nothing makes up for the missing room. */
-export function twoBedroomCase(evaluation: unknown): string[] | null {
-  if (!evaluation || typeof evaluation !== "object") return null;
-  const e = evaluation as Partial<Evaluation> & { twoBedroomCase?: unknown };
-  if ("twoBedroomCase" in e) {
-    const c = e.twoBedroomCase;
-    if (c && typeof c === "object" && !Array.isArray(c)) {
-      const { worth, reasons } = c as { worth?: unknown; reasons?: unknown };
-      const list = strings(reasons);
-      return worth === false || !list.length ? null : list;
-    }
-    const list = strings(c);
-    return list.length ? list : null;
+const cheaper = (pct: number | null) => pct != null && pct >= CHEAPER_PCT && pct < SUSPICIOUS_PCT;
+
+export function twoBedroomCase(i: TwoBedroomInput): TwoBedroomCase {
+  const reasons: string[] = [];
+  let strength = 0;
+  const total = i.salePriceCents != null && i.twoBedMedianCents ? ((i.twoBedMedianCents - i.salePriceCents) / i.twoBedMedianCents) * 100 : null;
+  const suspicious = (i.belowM2Pct ?? 0) >= SUSPICIOUS_PCT || (total ?? 0) >= SUSPICIOUS_PCT;
+  if (!suspicious && (cheaper(i.belowM2Pct) || cheaper(total))) {
+    const pct = Math.max(i.belowM2Pct ?? 0, total ?? 0);
+    reasons.push(`${Math.round(pct)}% mais barato que os de 2 quartos parecidos`);
+    strength += 1;
   }
-  if (typeof e.score !== "number" || e.score < MIN_SCORE || !Array.isArray(e.parts)) return null;
-  // The "imovel" part of the first grades measured data quality, not the state of the home: it only
-  // counts next to the location part of the current grade.
-  const current = e.parts.some((p) => (p?.key as string) === "localizacao");
-  const reasons = e.parts.filter((p) => p && p.max > 0 && p.points / p.max >= STRONG && p.key in REASON && (p.key !== "imovel" || current)).map((p) => REASON[p.key]);
-  return reasons.length ? [...new Set(reasons)] : null;
+  if (i.location === "excelente") {
+    reasons.push("localização excelente");
+    strength += 1;
+  }
+  if (i.condition === "novo" || i.condition === "reformado") {
+    const stated = i.conditionSource !== "dono";
+    reasons.push(`${i.condition}${stated ? " segundo o anúncio (confira nas fotos)" : ""}`);
+    strength += stated ? 0.5 : 1;
+  }
+  return { worthwhile: reasons.length > 0, reasons, strength };
+}
+
+/** "2 quartos que compensam: …" or why it does not. */
+export function twoBedroomText(c: TwoBedroomCase, conditionKnown: boolean): string {
+  if (c.worthwhile) return `2 quartos que compensam: ${c.reasons.join(", ")}.`;
+  return `2 quartos sem compensação: não é mais barato, nem tem localização excelente, nem indica reforma.${conditionKnown ? "" : " Se for reformado, marque e a nota sobe."}`;
 }

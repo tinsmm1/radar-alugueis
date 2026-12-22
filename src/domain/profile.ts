@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { GYM_TIERS } from "./gyms";
 
 /**
  * Owner's decision profile (Administração → Perfil e trabalho): where the household works or
@@ -30,15 +31,20 @@ export const workplaceSchema = z.object({
 });
 export type Workplace = z.infer<typeof workplaceSchema>;
 
-export const WEIGHT_KEYS = ["preco", "custos", "deslocamento", "servicos", "imovel"] as const;
+export const WEIGHT_KEYS = ["localizacao", "tamanho", "preco", "quartos", "imovel", "custos", "deslocamento"] as const;
 export type WeightKey = (typeof WEIGHT_KEYS)[number];
 export const WEIGHT_LABEL: Record<WeightKey, string> = {
+  localizacao: "Localização (a pé, entorno, barulho)",
+  tamanho: "Tamanho do apartamento",
   preco: "Preço frente a parecidos",
+  quartos: "Quartos (3 ou mais)",
+  imovel: "Estado do imóvel (novo, reformado)",
   custos: "Condomínio e IPTU",
   deslocamento: "Tempo até o trabalho",
-  servicos: "Serviços e transporte por perto",
-  imovel: "Imóvel e qualidade dos dados",
 };
+/** Owner's priorities: location and size dominate; every bairro of the region is close to work. */
+export const DEFAULT_WEIGHTS: Record<WeightKey, number> = { localizacao: 40, tamanho: 20, preco: 17, quartos: 10, imovel: 6, custos: 2, deslocamento: 5 };
+const weight = (k: WeightKey) => z.int().min(0).max(100).default(DEFAULT_WEIGHTS[k]);
 
 export const profileSchema = z.object({
   workplaces: z.array(workplaceSchema).max(4).default([]),
@@ -60,20 +66,27 @@ export const profileSchema = z.object({
   alertGrade: z.enum(["A", "B"]).default("B"),
   /** Set when the profile is saved: commutes older than this are recomputed. */
   updatedAt: z.string().max(40).nullable().default(null),
+  /** Gym tiers changed by the owner on /admin/locais, by the place's `ref` (survives new seed files). */
+  gymTiers: z.record(z.string().max(200), z.enum(GYM_TIERS)).default({}),
   /** Weights of the grade (they are normalised to 100). */
   weights: z.object({
-    preco: z.int().min(0).max(100).default(40),
-    custos: z.int().min(0).max(100).default(12),
-    deslocamento: z.int().min(0).max(100).default(20),
-    servicos: z.int().min(0).max(100).default(18),
-    imovel: z.int().min(0).max(100).default(10),
-  }).default({ preco: 40, custos: 12, deslocamento: 20, servicos: 18, imovel: 10 }),
+    localizacao: weight("localizacao"), tamanho: weight("tamanho"), preco: weight("preco"),
+    quartos: weight("quartos"), imovel: weight("imovel"), custos: weight("custos"), deslocamento: weight("deslocamento"),
+  }).default(DEFAULT_WEIGHTS),
 });
 export type Profile = z.infer<typeof profileSchema>;
 export const DEFAULT_PROFILE: Profile = profileSchema.parse({});
 
+/** Weights saved before location and size existed (commute at 20) are dropped as a whole: the new defaults apply. */
+function withoutOldWeights(raw: unknown): unknown {
+  if (typeof raw !== "object" || !raw || !("weights" in raw)) return raw;
+  const { weights, ...rest } = raw as Record<string, unknown>;
+  return typeof weights === "object" && weights && "localizacao" in weights ? raw : rest;
+}
+
 /** Stored JSON → profile; anything invalid falls back to the defaults instead of breaking pages. */
-export function parseProfile(raw: unknown): Profile {
+export function parseProfile(stored: unknown): Profile {
+  const raw = withoutOldWeights(stored);
   const r = profileSchema.safeParse(raw ?? {});
   if (r.success) return r.data;
   const partial = profileSchema.safeParse({ ...(typeof raw === "object" && raw ? raw : {}), workplaces: [] });
@@ -87,7 +100,7 @@ export const locatedWorkplaces = (p: Profile) => p.workplaces.filter((w): w is W
 export function normalisedWeights(p: Profile, hasCommute: boolean): Record<WeightKey, number> {
   const w = { ...p.weights, deslocamento: hasCommute ? p.weights.deslocamento : 0 };
   const sum = WEIGHT_KEYS.reduce((s, k) => s + w[k], 0);
-  if (sum <= 0) return { preco: 50, custos: 15, deslocamento: 0, servicos: 25, imovel: 10 };
+  if (sum <= 0) return hasCommute ? DEFAULT_WEIGHTS : { ...DEFAULT_WEIGHTS, localizacao: DEFAULT_WEIGHTS.localizacao + DEFAULT_WEIGHTS.deslocamento, deslocamento: 0 };
   return Object.fromEntries(WEIGHT_KEYS.map((k) => [k, (w[k] * 100) / sum])) as Record<WeightKey, number>;
 }
 

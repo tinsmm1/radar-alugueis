@@ -106,7 +106,7 @@ export async function geocodePending(deadline: number, max = 40): Promise<{ trie
     if (hit) {
       located++;
       done.push(p.id);
-      await db.update(properties).set({ lat: hit.lat, lng: hit.lng, geom: sql`ST_SetSRID(ST_MakePoint(${hit.lng}, ${hit.lat}), 4326)`, geoPrecision: hit.precision, geoSource: hit.precision === "bairro" ? "bairro" : "nominatim", geoTriedAt: new Date(), analyzedAt: null, commuteAt: null }).where(eq(properties.id, p.id));
+      await db.update(properties).set({ lat: hit.lat, lng: hit.lng, geom: sql`ST_SetSRID(ST_MakePoint(${hit.lng}, ${hit.lat}), 4326)`, geoPrecision: hit.precision, geoSource: hit.precision === "bairro" ? "bairro" : "nominatim", geoTriedAt: new Date(), analyzedAt: null, commuteAt: null, placesAt: null }).where(eq(properties.id, p.id));
     } else {
       await db.update(properties).set({ geoTriedAt: new Date() }).where(eq(properties.id, p.id));
     }
@@ -116,11 +116,11 @@ export async function geocodePending(deadline: number, max = 40): Promise<{ trie
 }
 
 /** Free-text place (search box, "distância de um endereço") → coordinates in BH. */
-export async function geocodePlace(text: string): Promise<{ lat: number; lng: number; label: string } | null> {
+export async function geocodePlace(text: string): Promise<{ lat: number; lng: number; label: string; precision: Hit["precision"] } | null> {
   const t = text.trim().slice(0, 120);
   if (t.length < 3) return null;
   const centre = await bairroCentre(t);
-  if (centre) return { lat: centre.lat, lng: centre.lng, label: t };
+  if (centre) return { lat: centre.lat, lng: centre.lng, label: t, precision: "bairro" };
   // First inside BH; then the metropolitan area (Nova Lima, Contagem...), keeping the city the owner typed.
   const inBh = toHit((await nominatim({ q: `${t}, Belo Horizonte, Minas Gerais` }))?.[0], "rua");
   const hit =
@@ -130,7 +130,7 @@ export async function geocodePlace(text: string): Promise<{ lat: number; lng: nu
       "rua",
       true,
     );
-  return hit ? { lat: hit.lat, lng: hit.lng, label: hit.displayName?.split(",").slice(0, 2).join(",") ?? t } : null;
+  return hit ? { lat: hit.lat, lng: hit.lng, label: hit.displayName?.split(",").slice(0, 2).join(",") ?? t, precision: hit.precision } : null;
 }
 
 /** Listings' own coordinates count as located; used by tests and the admin panel. */

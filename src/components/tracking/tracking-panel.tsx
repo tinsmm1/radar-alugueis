@@ -3,11 +3,12 @@ import Link from "next/link";
 import { useState } from "react";
 import { CalendarPlus, NotebookPen } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { CONDITION_LABEL, CONDITIONS, NOTE_MAX, type Condition } from "@/domain/tracking";
 import { formatVisit, isOverdue } from "@/domain/visits";
-import { setCondition, setNote, setRating } from "@/server/actions/tracking";
+import { setCondition, setFloor, setNote, setRating } from "@/server/actions/tracking";
 import type { PropertyTrackingView } from "@/server/tracking/queries";
 import { ChecklistView } from "./checklist-fields";
 import { NativeSelect } from "./native-select";
@@ -46,7 +47,16 @@ export function TrackingPanel({ propertyId, title, data }: { propertyId: number;
             {CONDITIONS.map((c) => <option key={c} value={c}>{CONDITION_LABEL[c]}</option>)}
           </NativeSelect>
         </div>
-        {/* INTEGRATION: editable floor ("Andar", property_tracking.floor) goes here, same block as the condition above. */}
+        <div className="space-y-1">
+          <Label htmlFor="track-floor" className="text-xs font-normal text-muted-foreground">Andar</Label>
+          <Input
+            id="track-floor" key={t?.floor ?? ""} type="number" min={0} max={100} defaultValue={t?.floor ?? ""} disabled={pending} placeholder="0 = térreo" className="h-9 w-28"
+            onBlur={(e) => {
+              const value = e.target.value.trim() === "" ? null : Number(e.target.value);
+              if (value !== (t?.floor ?? null)) run(() => setFloor(propertyId, value), "Andar salvo.");
+            }}
+          />
+        </div>
         <Button type="button" className="h-9" onClick={() => setScheduling(true)}><CalendarPlus /> Agendar visita</Button>
       </div>
       {t?.stage === "descartado" && t.discardReason && <p className="text-sm text-muted-foreground">Descartado: {t.discardReason}</p>}

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { FEATURE_LABEL, FEATURES, PROPERTY_TYPES, TYPE_LABEL } from "./listing";
 import { parseBbox } from "./geo";
 
-export const SORTS = ["relevancia", "melhor_avaliacao", "menor_preco", "menor_preco_m2", "maior_area", "recentes", "maior_reducao", "menor_risco", "oportunidade", "menor_deslocamento"] as const;
+export const SORTS = ["relevancia", "melhor_avaliacao", "melhor_localizacao", "academia_perto", "menor_preco", "menor_preco_m2", "maior_area", "recentes", "maior_reducao", "menor_risco", "oportunidade", "menor_deslocamento"] as const;
 export type Sort = (typeof SORTS)[number];
 
 export const SORT_LABEL: Record<Sort, string> = {
@@ -16,6 +16,8 @@ export const SORT_LABEL: Record<Sort, string> = {
   oportunidade: "Melhores oportunidades",
   melhor_avaliacao: "Melhor avaliação",
   menor_deslocamento: "Mais perto do trabalho",
+  melhor_localizacao: "Melhor localização",
+  academia_perto: "Academia mais perto a pé",
 };
 
 const money = z.int().min(0).max(1_000_000).optional(); // reais
@@ -61,6 +63,14 @@ export const filterSchema = z.object({
   notaMin: z.enum(["A", "B", "C"]).optional(),
   /** Maximum one-way commute to the owner's workplaces (weighted average, minutes). */
   deslocamentoMax: z.int().min(5).max(180).optional(),
+  /** Walking analysis: gym within these metres on foot, minimum label, distance to vilas/favelas, region, noise. */
+  academiaMax: z.int().min(100).max(5000).optional(),
+  localMin: z.enum(["excelente", "boa", "regular"]).optional(),
+  vilaMin: z.int().min(50).max(5000).optional(),
+  naRegiao: z.boolean().default(false),
+  semBarulho: z.boolean().default(false),
+  /** 2-bedroom homes without a compensation (src/domain/two-bedrooms.ts) go to the end of the list; nothing is hidden. */
+  quartosCompensam: z.boolean().default(false),
   semInundacao: z.boolean().default(false),
   oportunidades: z.boolean().default(false),
   /** EV charging stated in the listing (installed charger or prepared infrastructure). */
@@ -88,10 +98,10 @@ const LISTS = ["bairros", "regionais", "tipos", "caracteristicas", "fontes"] as 
 const NUMBERS = [
   "condoMin", "condoMax", "iptuMin", "iptuMax", "areaMin", "areaMax",
   "quartosMin", "quartosMax", "suitesMin", "banheirosMin", "vagasMin", "recentesDias", "atualizadosDias", "raioKm",
-  "precoMin", "precoMax", "precoM2Max", "deslocamentoMax",
+  "precoMin", "precoMax", "precoM2Max", "deslocamentoMax", "academiaMax", "vilaMin",
 ] as const;
-const FLAGS = ["reducao", "custoCompleto", "semInundacao", "oportunidades", "carregador", "semVaga", "incluirIndisponiveis", "favoritos"] as const;
-const STRINGS = ["q", "perto", "pertoNome", "bbox", "anunciante", "localizacao", "riscoMax", "notaMin", "ordem"] as const;
+const FLAGS = ["naRegiao", "semBarulho", "quartosCompensam", "reducao", "custoCompleto", "semInundacao", "oportunidades", "carregador", "semVaga", "incluirIndisponiveis", "favoritos"] as const;
+const STRINGS = ["q", "perto", "pertoNome", "bbox", "anunciante", "localizacao", "riscoMax", "notaMin", "localMin", "ordem"] as const;
 
 type Params = { get(name: string): string | null; getAll(name: string): string[] };
 
@@ -156,7 +166,7 @@ export function activeCount(f: Filter): number {
   for (const k of LISTS) if (f[k].length) n++;
   for (const k of NUMBERS) if (f[k] != null && k !== "raioKm") n++;
   for (const k of FLAGS) if (f[k]) n++;
-  for (const k of ["q", "perto", "anunciante", "localizacao", "riscoMax", "notaMin"] as const) if (f[k]) n++;
+  for (const k of ["q", "perto", "anunciante", "localizacao", "riscoMax", "notaMin", "localMin"] as const) if (f[k]) n++;
   return n;
 }
 
@@ -192,6 +202,12 @@ export function describeFilter(f: Filter): string {
     f.riscoMax && `risco até ${f.riscoMax}`,
     f.notaMin && `avaliação ${f.notaMin}${f.notaMin === "A" ? "" : " ou melhor"}`,
     f.deslocamentoMax != null && `até ${f.deslocamentoMax} min do trabalho`,
+    f.naRegiao && "na minha região",
+    f.academiaMax != null && `academia a pé até ${f.academiaMax.toLocaleString("pt-BR")} m`,
+    f.localMin && `localização ${f.localMin}${f.localMin === "excelente" ? "" : " ou melhor"}`,
+    f.vilaMin != null && `a ${f.vilaMin.toLocaleString("pt-BR")} m ou mais de vilas e favelas`,
+    f.semBarulho && "sem barulho alto",
+    f.quartosCompensam && "2 quartos só se compensar",
     f.semInundacao && "fora de suscetibilidade a inundação",
     f.oportunidades && "oportunidades",
     f.carregador && "carregador de carro elétrico",

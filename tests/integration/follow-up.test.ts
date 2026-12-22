@@ -122,7 +122,7 @@ describe("follow-up, alerts and evaluation", () => {
     expect(cheap.saleEvalScore!).toBeGreaterThan(dear.saleEvalScore!);
     expect(cheap).toMatchObject({ rentEval: null, rentEvalScore: null, estRentCents: null, grossYieldBp: null });
     const ev = cheap.saleEval as { grade: string; parts: Array<{ key: string }>; pros: string[] };
-    expect(ev.parts.map((p) => p.key)).toEqual(expect.arrayContaining(["preco", "custos", "imovel"]));
+    expect(ev.parts.map((p) => p.key)).toEqual(expect.arrayContaining(["localizacao", "tamanho", "preco", "quartos", "custos", "imovel"]));
     expect(ev.pros.join(" ")).toMatch(/abaixo da mediana/);
   });
 

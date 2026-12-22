@@ -5,15 +5,15 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/readme/hero-pt.svg" alt="Radar Aluguéis BH: escolha o aluguel com dados, não no escuro. Mapa de Belo Horizonte com preços, área de suscetibilidade a inundação e um cartão de análise da localização." width="1600" />
+  <img src="docs/assets/readme/hero-pt.svg" alt="Mapa de Belo Horizonte com preços, área de suscetibilidade a inundação e um cartão de análise da localização." width="1600" />
 </p>
 
-<h1 align="center">Radar Aluguéis BH</h1>
+<h1 align="center">Radar Apê BH</h1>
 
 <p align="center">
-  <b>Inteligência imobiliária para alugar ou comprar em Belo Horizonte.</b><br />
-  Um hub com dois produtos, <b>Alugar</b> e <b>Comprar</b>: anúncios de fontes autorizadas consolidados <b>todo dia às 06h e às 18h</b>, duplicatas agrupadas,<br />
-  <b>custo mensal real</b> para alugar, <b>simulação de compra e rendimento</b> para comprar, mapa com <b>camadas de risco</b>, <b>análise da localização</b>, <b>oportunidades</b> e <b>comparativo de bairros</b>.
+  <b>O seu próximo apartamento em Belo Horizonte, com dados.</b><br />
+  Apartamentos <b>à venda</b> na sua região, consolidados <b>todo dia às 06h e às 18h</b>, com duplicatas agrupadas,<br />
+  <b>nota</b> pelos seus critérios, <b>o que há a pé</b>, <b>custo à vista</b>, mapa com camadas de risco e acompanhamento até a visita.
 </p>
 
 <p align="center">
@@ -37,10 +37,10 @@
 </p>
 
 <p align="center">
-  <b>2 modos</b> · <b>30+ filtros</b> · <b>3.000 áreas</b> de suscetibilidade oficiais · <b>9.000+ elementos</b> urbanos do OSM · <b>14</b> tipos de distância por imóvel · <b>grátis</b> para publicar
+  <b>30+ filtros</b> · <b>3.000 áreas</b> de suscetibilidade oficiais · <b>9.000+ elementos</b> urbanos do OSM · <b>14</b> tipos de distância por imóvel · <b>grátis</b> para publicar
 </p>
 
-> **Sobre os dados das imagens.** Os portais (Viva Real, ZAP, OLX, QuintoAndar, Imovelweb, Chaves na Mão, Netimóveis) não permitem coleta automática, então as imagens usam os **dados de demonstração** do app. São anúncios fictícios, marcados com o selo roxo "Demonstração" em todas as telas e removíveis com um clique. As camadas geográficas são **reais**: SGB/IPT, OpenStreetMap e relevo SRTM. Veja [o que está integrado e o que está pendente](docs/fontes.md).
+> **Sobre as imagens.** Foram feitas na versão anterior, que também mostrava aluguel, com os **dados de demonstração** do app (anúncios fictícios, marcados e removíveis). O Radar hoje só trabalha com **compra**. As camadas geográficas são reais: SGB/IPT, OpenStreetMap e relevo SRTM. Veja [o que está integrado e o que está pendente](docs/fontes.md).
 
 ---
 
@@ -49,7 +49,7 @@
 ## 00 / O app em um minuto
 
 <p align="center">
-  <img src="docs/assets/readme/showcase.png" alt="Radar Aluguéis BH no computador (mapa de BH com preços e camada de inundação) e no celular (análise da localização com índice de risco 43, Atenção)." width="1600" />
+  <img src="docs/assets/readme/showcase.png" alt="Radar no computador (mapa de BH com preços e camada de inundação) e no celular (análise da localização com índice de risco 43, Atenção)." width="1600" />
 </p>
 
 <p align="center">
@@ -58,11 +58,13 @@
 
 | Tela | O que mostra |
 |---|---|
-| **Alugar ⇄ Comprar** | Chave no topo que troca o app inteiro: filtros, totais, cartões, mapa, ordenações, imóvel, oportunidades, bairros e comparador mudam de acordo com o modo (azul para alugar, verde para comprar). |
-| **Buscar** | Campo de busca por bairro, endereço ou região; totais (imóveis, aluguel médio, menor preço, área média, novos em 24 h, última atualização); lista e mapa sincronizados; vistas **Lista / Dividido / Mapa**. |
-| **Imóvel** | **Avaliação do Radar** (nota A a E com pontos fortes e de atenção), **acompanhar preço com preço-alvo**, imóveis parecidos, atalhos para o bairro, o comparador e um alerta de parecidos; galeria, descrição original, ficha completa, **custo mensal conhecido** item a item, custo por m², todas as fontes com link, histórico de preços, possíveis duplicatas e a **análise da localização**. |
-| **Oportunidades** | **Melhores avaliados** (nota B ou melhor), preço reduzido, **abaixo dos comparáveis** (mesmo bairro, tipo e faixa de quartos), recém-publicados, ranking de **custo por m²** e, no modo Comprar, **maior rendimento**. |
-| **Bairros** | Ranking dos **melhores locais** (risco e serviços, sem depender do preço) e das **melhores ofertas** do modo; custo mediano, oferta, infraestrutura num raio de 1 km, transporte e parcela de imóveis em área suscetível, para cada bairro e regional. |
+| **Início** | Novos na sua região desde ontem e na semana (3 quartos ou mais primeiro), 2 quartos que compensam, reduções nos imóveis que você acompanha e o andamento da procura. |
+| **Meus imóveis e Agenda** | Etapas da procura, notas, checklist e visitas. O que você importou fica aqui mesmo fora dos critérios, com o selo "1 vaga" quando for o caso. |
+| **Importar** | Favoritos do ZAP com um clique, link colado, planilha ou cadastro à mão. |
+| **Buscar** | Começa nos seus critérios (**R$ 450 mil a R$ 700 mil, 2 quartos ou mais, 2 vagas ou mais**), que aparecem como etiquetas removíveis; "Limpar tudo" volta a eles. Lista e mapa sincronizados. |
+| **Imóvel** | **Avaliação do Radar** (nota A a E com pontos fortes e de atenção), **acompanhar preço com preço-alvo**, imóveis parecidos, atalhos para o bairro, o comparador e um alerta de parecidos; galeria, descrição original, ficha completa, **custo à vista**, preço por m², todas as fontes com link, histórico de preços, possíveis duplicatas e a **análise da localização**. |
+| **Oportunidades** | **Melhores avaliados** (nota B ou melhor), preço reduzido, **abaixo dos comparáveis**, recém-publicados e menor preço por m². |
+| **Bairros** | Ranking dos **melhores locais** (risco e serviços, sem depender do preço) e das **melhores ofertas**; preço mediano, oferta, infraestrutura num raio de 1 km, transporte e parcela de imóveis em área suscetível, para cada bairro e regional. |
 | **Comparar** | Até 5 imóveis lado a lado, com o melhor valor de cada linha destacado. |
 | **Favoritos, Buscas salvas, Notificações** | Listas próprias com notas; **preços acompanhados** (preço de quando começou, preço atual, alvo); buscas que avisam de imóveis novos e de reduções; cada categoria de oportunidade vira alerta com um clique; avisos no app, por e-mail e Telegram. |
 | **Administração** | Fontes e seu estado, execuções e falhas, importação de planilha, cadastro manual, camadas geográficas, demonstração, notificações, backup e senha. |
@@ -74,11 +76,11 @@
 <table>
   <tr>
     <td width="50%"><img src="docs/assets/readme/desktop-busca.png" alt="Busca com filtros na lateral, totais, cartões e mapa." /></td>
-    <td width="50%"><img src="docs/assets/readme/desktop-imovel.png" alt="Página do imóvel com custo mensal conhecido e mapa." /></td>
+    <td width="50%"><img src="docs/assets/readme/desktop-imovel.png" alt="Página do imóvel com preço e mapa." /></td>
   </tr>
   <tr>
     <td align="center"><b>Buscar</b> · filtros, totais, lista e mapa</td>
-    <td align="center"><b>Imóvel</b> · custo real e todas as fontes</td>
+    <td align="center"><b>Imóvel</b> · preço e todas as fontes</td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/assets/readme/desktop-comparar.png" alt="Comparador com quatro imóveis e o melhor valor de cada linha em verde." /></td>
@@ -109,7 +111,7 @@
     <td width="34%" align="center"><img src="docs/assets/readme/mobile.gif" alt="Animação no celular: lista, filtros, mapa e análise de um imóvel." width="300" /></td>
     <td width="66%">
       <b>Feito para procurar na rua.</b><br /><br />
-      • Barra inferior com Buscar, Oportunidades, Bairros, Comparar e Favoritos.<br />
+      • Barra inferior com Início, Meus imóveis, Agenda, Buscar e Comparar; o resto fica em "Mais", no topo.<br />
       • Filtros numa folha que sobe da base, com o total atualizado a cada mudança.<br />
       • Botão <i>Mapa</i> flutuante; o mapa ocupa a tela, com camadas e legenda.<br />
       • <i>Perto de mim</i> busca num raio a partir de onde você está.<br />
@@ -122,41 +124,14 @@
 
 <a id="comprar"></a>
 
-## 03 / Comprar: preço por m², simulação e rendimento
+## 03 / Comprar à vista: critérios e custo
 
-<p align="center">
-  <img src="docs/assets/readme/desktop-compra-simulacao.png" alt="Imóvel no modo Comprar: preço de venda, preço por m², aluguel estimado, rendimento bruto e simulação de compra com entrada, ITBI, financiamento SAC e comparação entre comprar e alugar." width="1100" />
-</p>
+- **Só o que serve:** apartamentos, coberturas e áreas privativas à venda. Casas, lofts, kitnets, flats, imóveis comerciais e aluguéis são descartados na coleta, com o motivo contado.
+- **2 vagas ou mais.** Quem anuncia menos fica de fora. Quem não informa é guardado e aparece em "sem vaga informada", para você perguntar.
+- **3 quartos ou mais** é o alvo. Um de 2 quartos só ganha destaque quando compensa: preço, localização excelente, novo ou reformado.
+- **Quanto custa à vista:** preço, ITBI (3%), escritura e registro pela tabela de Minas Gerais de 2026, com valores editáveis. Fora das faixas cadastradas, o app avisa que é estimativa.
 
-No modo **Comprar**, o Radar vira outro produto sobre os mesmos dados:
-
-- **Preço e preço por m²**, condomínio e IPTU, redução de preço e histórico do preço de venda.
-- **Simulação de compra** com suposições editáveis:
-  - entrada, juros, prazo, ITBI de BH (3%), escritura e registro;
-  - financiamento **SAC ou Price**, com primeira e última parcela, juros totais e dinheiro necessário à vista.
-- **Comprar ou alugar?** A parcela somada a condomínio, IPTU e manutenção é comparada com o aluguel de um imóvel equivalente. O app mostra também o rendimento perdido do dinheiro à vista e quantos anos de aluguel o preço representa.
-- **Aluguel estimado e rendimento bruto:** a mediana do aluguel por m² de imóveis comparáveis **para alugar**, do mesmo bairro, da regional ou da regional inteira. A tela informa qual desses recortes foi usado.
-- **Oportunidades de compra:** preço por m² abaixo dos comparáveis à venda, **maior rendimento**, reduções e anúncios novos.
-- **Bairros:** preço mediano, preço por m² e rendimento por bairro e regional.
-
-<table>
-  <tr>
-    <td width="50%"><img src="docs/assets/readme/desktop-compra-busca.png" alt="Busca no modo Comprar com preço de venda, preço por m², aluguel estimado e rendimento nos cartões." /></td>
-    <td width="50%"><img src="docs/assets/readme/desktop-compra-rendimento.png" alt="Oportunidades de compra: ranking de maior rendimento estimado." /></td>
-  </tr>
-  <tr>
-    <td align="center"><b>Comprar</b> · preço, R$/m² e rendimento nos cartões</td>
-    <td align="center"><b>Maior rendimento</b> · ranking com o aluguel estimado</td>
-  </tr>
-  <tr>
-    <td width="50%" colspan="2"><img src="docs/assets/readme/desktop-compra-bairros.png" alt="Comparativo de bairros no modo Comprar: preço mediano, preço por m² e rendimento." /></td>
-  </tr>
-  <tr>
-    <td align="center" colspan="2"><b>Bairros no modo Comprar</b> · preço mediano, R$/m², rendimento, infraestrutura e risco</td>
-  </tr>
-</table>
-
-> A simulação **não é proposta de banco nem cálculo oficial de impostos**. Os valores padrão (entrada de 20%, juros de 11% a.a., 30 anos, ITBI de 3%, cartório de 1,5%) são suposições que você muda na tela. O rendimento é **bruto**: não desconta impostos, vacância nem custos.
+> É uma estimativa para planejar, **não um cálculo oficial de impostos nem de cartório**.
 
 ---
 
@@ -203,39 +178,36 @@ Cada imóvel localizado recebe uma análise com **classificação, descrição, 
 
 O **índice de risco (0–100)** resume tudo em *Baixo*, *Moderado*, *Atenção* ou *Alto* e mostra o que pesou. A confiança cai quando o local é aproximado. O app **distingue risco oficialmente mapeado, suscetibilidade e ocorrência histórica**, avisa quando falta uma base e **nunca** diz que um lugar é livre de risco só porque a base consultada não tem registro. É um resumo e **não substitui vistoria nem avaliação técnica**.
 
-## 06 / Alugar: custo real, custo por m² e oportunidades
+## 06 / Preço, nota e oportunidades
 
-- **Custo mensal conhecido** = aluguel + condomínio + IPTU mensal (anual ÷ 12) + taxas recorrentes informadas. Valor que a fonte não informou **não vira zero**: o custo aparece como *parcial*, com o que falta.
-- **Custo por m²** = custo mensal conhecido ÷ área privativa. Serve para comparar bairros e tamanhos diferentes.
-- **Oportunidades:**
-  - **preço reduzido**, com a data e o percentual;
-  - **abaixo dos comparáveis**, quando o custo por m² está pelo menos 15% abaixo da mediana de 5 ou mais imóveis do mesmo bairro (ou regional), do mesmo tipo e da mesma faixa de quartos;
-  - **recém-publicados**.
+- **Preço por m²** frente à mediana de 5 ou mais imóveis à venda parecidos, do mesmo bairro ou da regional.
+- **Condomínio e IPTU** aparecem à parte. Valor que a fonte não informou **não vira zero**.
+- **Oportunidades:** preço reduzido, abaixo dos comparáveis (15% ou mais) e recém-publicados.
 
 ### Avaliação crítica, melhores locais e acompanhamento de preço
 
 <p align="center">
-  <img src="docs/assets/readme/avaliacao.png" alt="Avaliação do Radar de um imóvel para alugar: nota A, 91 de 100, com as partes da nota, os pontos fortes e os pontos de atenção." width="900" />
+  <img src="docs/assets/readme/avaliacao.png" alt="Avaliação do Radar de um imóvel: nota A, 91 de 100, com as partes da nota, os pontos fortes e os pontos de atenção." width="900" />
 </p>
 
 <p align="center">
-  <img src="docs/assets/readme/melhores-bairros.png" alt="Rankings da página de bairros: melhores locais (risco e serviços) e melhores ofertas para alugar." width="1100" />
+  <img src="docs/assets/readme/melhores-bairros.png" alt="Rankings da página de bairros: melhores locais (risco e serviços) e melhores ofertas." width="1100" />
 </p>
 
-- **Avaliação do Radar (nota A a E, 0 a 100), por modo.** Soma quatro partes explicadas: **preço frente a imóveis parecidos** (50 pontos; custo por m² no aluguel, preço por m² na compra, comparando com 5 ou mais imóveis do mesmo bairro ou regional), **clareza do custo mensal** no aluguel ou **rendimento estimado** na compra (15), **serviços e transporte** por perto (25) e **o imóvel e seus dados** (10: vaga, características, endereço confirmado, mais de uma fonte). O **risco geográfico** (deslizamento, inundação, enxurrada) aparece como nota separada em cada imóvel e não entra na nota. Cada imóvel mostra os **pontos fortes** e os **pontos de atenção** em frases. Dado que falta conta como neutro e reduz a confiança; nunca vira ponto positivo. É uma nota automática, não avaliação imobiliária.
-- **Melhores locais e melhores ofertas.** A página de bairros abre com dois rankings: locais (risco médio e serviços a 1 km do centro do bairro, sem depender do preço) e ofertas (média da avaliação dos imóveis do bairro no modo, com pelo menos 3 imóveis). Cada linha abre a busca daquele bairro já ordenada pela avaliação.
-- **Na busca:** ordenação **Melhor avaliação** e filtro **Avaliação do Radar (mínima)** nos dois modos.
-- **Acompanhar preço.** Na página do imóvel, defina um **preço-alvo** (custo mensal no aluguel, preço na compra). Você é avisado a cada redução e quando o preço chega ao alvo, de novo só se cair mais. Favoritos e imóveis acompanhados recebem as reduções separadas por modo. A página de favoritos lista os preços acompanhados com a variação desde o início.
+- **Avaliação do Radar (nota A a E, 0 a 100).** Pesos padrão: **localização** 40, **tamanho** 20, **preço frente a parecidos** 17, **quartos** 10, **estado do imóvel** 6, **tempo até o trabalho** 5 e **condomínio** 2. Com menos de 2 vagas, ou com 2 quartos sem compensação, a nota não passa de C. O **risco geográfico** aparece à parte e não entra na nota. Dado que falta conta como neutro e reduz a confiança. É uma nota automática, não avaliação imobiliária.
+- **Melhores locais e melhores ofertas.** A página de bairros abre com dois rankings: locais (risco médio e serviços a 1 km do centro do bairro, sem depender do preço) e ofertas (média da avaliação dos imóveis do bairro, com pelo menos 3 imóveis). Cada linha abre a busca daquele bairro já ordenada pela avaliação.
+- **Na busca:** ordenação **Melhor avaliação** e filtro **Avaliação do Radar (mínima)**.
+- **Acompanhar preço.** Na página do imóvel, defina um **preço-alvo**. Você é avisado a cada redução e quando o preço chega ao alvo, de novo só se cair mais. Favoritos e imóveis acompanhados avisam a cada redução, no app. A página de favoritos lista os preços acompanhados com a variação desde o início.
 - **Tudo ligado:** do imóvel para os parecidos, o bairro, o comparador e um alerta de parecidos; dos bairros para a busca; de cada aba de oportunidades para a busca completa ou para um alerta.
 
 <a id="guia"></a>
 
 ### Guia de decisão, deslocamento no horário de pico e plano de proposta
 
-- **Perfil e trabalho (Administração).** Cadastre até 4 locais de trabalho ou estudo com **horário de ida e de volta**, dias da semana, meio de transporte e importância; o tempo máximo aceitável; o valor da sua hora e os custos de transporte; renda e reserva para comprar; e os **pesos de cada critério** na nota.
+- **Perfil e trabalho (Administração).** Cadastre até 4 locais de trabalho ou estudo com **horário de ida e de volta**, dias da semana, meio de transporte e importância; o tempo máximo aceitável; o valor da sua hora e os custos de transporte; dinheiro disponível para comprar; e os **pesos de cada critério** na nota.
 - **Deslocamento real.** Para cada imóvel, ida e volta **nos seus horários**: com a chave grátis da TomTom (`TOMTOM_API_KEY`), carro, bicicleta e a pé usam o trânsito histórico daquele horário; sem ela, e sempre para ônibus/metrô, um modelo calibrado com o TomTom Traffic Index de BH e a velocidade dos ônibus informada pela PBH. Mostra horas por mês, gasto com transporte e o **custo real de morar ali** (moradia + transporte + tempo).
 - **Nota personalizada.** A nota passa a ter a parte **Tempo até o trabalho** e usa os seus pesos. Na busca: **Mais perto do trabalho** e o filtro **Tempo até o trabalho**.
-- **Negociação e decisão** em cada imóvel: plano de proposta (**abrir com, meta e teto**) a partir do preço frente aos parecidos, do tempo anunciado e das reduções; **cabe no orçamento?** (dinheiro na assinatura, parcela SAC × renda, preço máximo para o seu perfil); e a lista do que conferir antes de assinar.
+- **Negociação e decisão** em cada imóvel: plano de proposta (**abrir com, meta e teto**) a partir do preço frente aos parecidos, do tempo anunciado e das reduções; **cabe no orçamento?** (custo à vista × dinheiro disponível e preço máximo para o seu perfil); e a lista do que conferir antes de assinar.
 - **Guia de decisão** (menu *Guia*): seus limites → **regionais comparadas** → **melhores posições** entre os bairros (nenhum outro é ao mesmo tempo mais barato e mais perto do trabalho) → imóveis que valem a visita dentro dos seus limites → como fechar bem.
 - Como cada número é calculado: [docs/analises.md](docs/analises.md).
 
@@ -245,8 +217,10 @@ O **índice de risco (0–100)** resume tudo em *Baixo*, *Moderado*, *Atenção*
 
 | Fonte | Situação |
 |---|---|
-| **Feed XML de imobiliária (VRSync)**, o mesmo que ela envia ao ZAP/Viva Real | **Integrado**, para aluguel e venda (`For Rent`, `For Sale`, `Sale/Rent`). Coleta automática às 06h e 18h, com a autorização registrada |
-| **Planilha CSV** (modelo próprio, colunas `finalidade` e `preco_venda`) e **cadastro manual** | **Integrado**, para aluguel e venda |
+| **Feed XML de imobiliária (VRSync)**, o mesmo que ela envia ao ZAP/Viva Real | **Integrado**, só os anúncios à venda. Coleta automática às 06h e 18h, com a autorização registrada |
+| **Planilha CSV** (modelo próprio, coluna `preco_venda`) e **cadastro manual** | **Integrado** |
+| **Favoritos do ZAP** e **link colado** | **Integrado**, com o seu clique |
+| **Portais via Apify** | Opcional, uma tarefa de **venda** por dia no crédito grátis |
 | **Dados de demonstração** | Integrado, marcado e removível |
 | Viva Real, ZAP Imóveis, OLX, Imovelweb, Netimóveis | **Pendente**: sem API de leitura e bloqueio a acesso automatizado (403) |
 | QuintoAndar, Chaves na Mão | **Bloqueado pelos termos**: proíbem coleta automatizada por escrito |
@@ -330,9 +304,9 @@ Antes de `pnpm db:migrate`, defina em `.env.local`: `DATABASE_URL=postgres://pos
 | Comando | Para quê |
 |---|---|
 | `pnpm check` | lint, lint tipado, regras locais, tipos, testes e build |
-| `pnpm test` | testes unitários do domínio (custo, compra e financiamento, parsers, duplicatas, ciclo de vida, filtros, oportunidades, risco) |
+| `pnpm test` | testes unitários do domínio (compra à vista, nota, parsers, duplicatas, ciclo de vida, filtros, oportunidades, risco) |
 | `pnpm test:integration` | testes em PostGIS real (coleta, falhas, filtros, análise, importação de camada, SSRF) |
-| `pnpm test:e2e` | 18 testes no navegador contra o build de produção, incluindo o modo Comprar, a avaliação e o preço-alvo |
+| `pnpm test:e2e` | testes no navegador contra o build de produção |
 
 ## 11 / Por dentro
 
@@ -352,7 +326,7 @@ Antes de `pnpm db:migrate`, defina em `.env.local`: `DATABASE_URL=postgres://pos
 - As camadas de risco da Prefeitura de BH precisam ser importadas à mão (os servidores da PBH recusam acesso automático).
 - Não há dados oficiais abertos de segurança pública por bairro. O app não classifica bairros como seguros ou perigosos.
 - A suscetibilidade do SGB é de 2014, em escala municipal: mostra a predisposição do terreno, não o estado de um imóvel.
-- No modo Comprar, a simulação usa suposições editáveis e o rendimento é bruto e estimado por comparáveis: não é proposta de banco, avaliação nem previsão de valorização.
+- O custo à vista usa valores de cartório de 2026 e ITBI editáveis: confirme antes de fechar.
 - A avaliação do Radar depende dos imóveis coletados: com poucos anúncios num bairro, o preço é comparado com a regional ou fica neutro, e a confiança aparece reduzida.
 - Uso pessoal: uma senha, sem contas de vários usuários.
 
@@ -371,6 +345,6 @@ Antes de `pnpm db:migrate`, defina em `.env.local`: `DATABASE_URL=postgres://pos
 | [docs/quality.md](docs/quality.md) | testes, Toolkit e revisão de segurança |
 | [docs/setup.md](docs/setup.md) | evidências do Vibe Coding Toolkit |
 
-<p align="center"><sub>Para escolher onde morar, alugando ou comprando, sabendo quanto custa, o que tem em volta e o que o terreno diz.</sub></p>
+<p align="center"><sub>Para escolher onde morar, sabendo quanto custa, o que tem em volta e o que o terreno diz.</sub></p>
 
 <p align="right"><a href="#top">voltar ao topo ↑</a></p>

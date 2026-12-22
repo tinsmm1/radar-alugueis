@@ -4,6 +4,8 @@ import { getDb } from "@/db";
 import { favorites, listings, properties, propertyTracking, sources, visits } from "@/db/schema";
 
 const session = vi.hoisted(() => ({ ok: true }));
+// after() needs a request; the recompute itself is covered by places.test.ts.
+vi.mock("@/server/places/recompute", () => ({ recomputeLater: () => undefined }));
 vi.mock("@/auth/session", () => ({ isAuthenticated: async () => session.ok }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 const actions = await import("@/server/actions/tracking");

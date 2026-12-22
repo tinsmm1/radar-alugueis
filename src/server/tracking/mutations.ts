@@ -7,7 +7,7 @@ import { ActionError } from "../actions/run-action";
 
 /** Database rules of the purchase funnel. Input is already validated by the actions. */
 type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
-type Patch = Partial<Pick<typeof propertyTracking.$inferInsert, "stage" | "rating" | "condition" | "note" | "discardReason" | "sentToBrokerAt">>;
+type Patch = Partial<Pick<typeof propertyTracking.$inferInsert, "stage" | "rating" | "condition" | "floor" | "note" | "discardReason" | "sentToBrokerAt">>;
 
 const NOT_FOUND = "Imóvel não encontrado.";
 const now = () => new Date();
@@ -29,7 +29,7 @@ async function lock(tx: Tx, propertyId: number) {
 const patchRow = (tx: Tx, propertyId: number, patch: Patch) =>
   tx.update(propertyTracking).set({ ...patch, updatedAt: now() }).where(eq(propertyTracking.propertyId, propertyId));
 
-export async function patchTracking(propertyId: number, patch: Pick<Patch, "rating" | "condition" | "note"> & { condition?: Condition | null }): Promise<void> {
+export async function patchTracking(propertyId: number, patch: Pick<Patch, "rating" | "condition" | "floor" | "note"> & { condition?: Condition | null }): Promise<void> {
   await getDb().transaction(async (tx) => {
     await lock(tx, propertyId);
     await patchRow(tx, propertyId, patch);
@@ -129,7 +129,7 @@ export async function untrackIfUntouched(propertyId: number): Promise<void> {
   const db = getDb();
   const t = propertyTracking;
   await db.delete(t).where(and(
-    eq(t.propertyId, propertyId), eq(t.stage, "analise"), isNull(t.rating), isNull(t.condition), isNull(t.sentToBrokerAt), isNull(t.folder), or(isNull(t.note), eq(t.note, "")),
+    eq(t.propertyId, propertyId), eq(t.stage, "analise"), isNull(t.rating), isNull(t.condition), isNull(t.floor), isNull(t.sentToBrokerAt), isNull(t.folder), or(isNull(t.note), eq(t.note, "")),
     notExists(db.select({ id: visits.id }).from(visits).where(eq(visits.propertyId, propertyId))),
     notExists(db.select({ id: favorites.propertyId }).from(favorites).where(eq(favorites.propertyId, propertyId))),
   ));

@@ -2,12 +2,14 @@ import "server-only";
 import { and, desc, sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/db";
 import { properties } from "@/db/schema";
-import { twoBedroomCase } from "@/domain/two-bedrooms";
+import type { Evaluation } from "@/domain/evaluation";
 import { bairroKey, REGION_BAIRROS } from "@/domain/region";
+import { normalizeText } from "@/domain/text";
 import { cardColumns, inPreset, inPresetNoParking, onSale, type PropertyCard } from "../search";
 
 const p = properties;
-const KEYS = [...new Set(REGION_BAIRROS.flatMap((b) => [b.name, ...(b.variants ?? [])]).map(bairroKey))];
+const NAMES = REGION_BAIRROS.filter((b) => b.defaultSelected).flatMap((b) => [b.name, ...b.aliases, ...(b.zapName ? [b.zapName] : [])]);
+const KEYS = [...new Set(NAMES.flatMap((n) => [normalizeText(n), bairroKey(n)]))];
 /** The walking analysis stores in_region; before it runs, the bairro name decides. */
 const inRegion = sql`coalesce(${p.inRegion}, ${p.neighborhoodKey} in (${sql.join(KEYS.map((k) => sql`${k}`), sql`, `)}))`;
 /** Midnight of yesterday in São Paulo. */
@@ -48,13 +50,10 @@ export async function worthTwoBedrooms(limit = 4): Promise<TwoBedroomPick[]> {
   const rows = await getDb()
     .select({ card: cardColumns, evaluation: p.saleEval })
     .from(p)
-    .where(and(onSale, inRegion, inPreset, sql`${p.status} = 'ativo' and ${p.listingCount} > 0 and ${p.bedrooms} = 2 and ${p.saleEval} is not null`))
+    .where(and(onSale, inRegion, inPreset, sql`${p.status} = 'ativo' and ${p.listingCount} > 0 and ${p.bedrooms} = 2 and ${p.saleEval}->'twoBedroom'->>'worthwhile' = 'true'`))
     .orderBy(sql`${p.saleEvalScore} desc nulls last`, p.id)
-    .limit(60);
-  return rows
-    .map((r) => ({ card: r.card as PropertyCard, reasons: twoBedroomCase(r.evaluation) }))
-    .filter((r): r is TwoBedroomPick => r.reasons != null)
-    .slice(0, limit);
+    .limit(limit);
+  return rows.map((r) => ({ card: r.card as PropertyCard, reasons: (r.evaluation as Evaluation).twoBedroom?.reasons ?? [] }));
 }
 
 export type FollowedDrop = { id: number; title: string | null; neighborhood: string | null; photo: string | null; priceCents: number | null; dropBp: number; droppedAt: Date; isDemo: boolean };

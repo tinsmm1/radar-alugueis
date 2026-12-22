@@ -10,6 +10,8 @@ test("evaluation, price target, follow-up on favourites and notifications", asyn
   await expect(evaluation).toContainText("Pontos de atenção");
   await expect(evaluation).toContainText("Preço frente a parecidos");
   await expect(evaluation).toContainText("Não é avaliação imobiliária");
+  await expect(evaluation).toContainText("Localização");
+  await expect(page.locator("#a-pe")).toBeVisible();
   // A target above the current price is reached at once.
   await page.getByLabel(/Preço-alvo/).fill("490000");
   await page.getByRole("button", { name: "Acompanhar" }).click();

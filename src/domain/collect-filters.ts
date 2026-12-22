@@ -1,11 +1,9 @@
 import { z } from "zod";
 import type { NormalizedListing } from "./listing";
-import { inRegion, REGION_BAIRROS, regionBairro } from "./region";
+import { DEFAULT_BAIRROS, inRegion, regionBairro } from "./region";
 
 /** Version of the stored JSON. Older ones (rent, houses, regionais) are replaced by the defaults below. */
 export const FILTERS_VERSION = 2;
-
-const REGION_NAMES = REGION_BAIRROS.map((b) => b.name);
 
 const reais = z.int().min(0).max(100_000_000).nullable();
 
@@ -25,7 +23,7 @@ export const collectFiltersSchema = z.object({
   /** Bairro names of the region of interest; anything outside them is dropped. */
   bairros: z
     .array(z.string().max(80))
-    .default(REGION_NAMES)
+    .default([...DEFAULT_BAIRROS])
     .transform((names) => [...new Set(names.map((n) => regionBairro(n)?.name).filter((n): n is string => Boolean(n)))])
     .refine((names) => names.length > 0, "Escolha pelo menos um bairro."),
 });
@@ -43,16 +41,16 @@ export function readCollectFilters(raw: unknown): CollectFilters {
   return res.success ? res.data : DEFAULT_COLLECT_FILTERS;
 }
 
-const allBairros = (f: CollectFilters) => f.bairros.length === REGION_NAMES.length;
+const defaultBairros = (f: CollectFilters) => f.bairros.length === DEFAULT_BAIRROS.length && DEFAULT_BAIRROS.every((b) => f.bairros.includes(b));
 
 export function isDefaultFilters(f: CollectFilters): boolean {
   const d = DEFAULT_COLLECT_FILTERS;
-  return f.vendaMin === d.vendaMin && f.vendaMax === d.vendaMax && f.areaMin === d.areaMin && f.quartosMin === d.quartosMin && f.vagasMin === d.vagasMin && allBairros(f);
+  return f.vendaMin === d.vendaMin && f.vendaMax === d.vendaMax && f.areaMin === d.areaMin && f.quartosMin === d.quartosMin && f.vagasMin === d.vagasMin && defaultBairros(f);
 }
 
 /**
  * Import-time check of the same filters. Unknown area, bedrooms or parking never exclude a listing; a listing
- * without a recognised bairro stays only when its coordinates are inside the region.
+ * without a recognised bairro stays only when its coordinates are inside a chosen one.
  */
 export function keepListing(l: NormalizedListing, f: CollectFilters): boolean {
   if (!l.purposes.includes("compra") || l.salePriceCents == null) return false;
@@ -62,7 +60,7 @@ export function keepListing(l: NormalizedListing, f: CollectFilters): boolean {
   if (f.quartosMin && l.bedrooms != null && l.bedrooms < f.quartosMin) return false;
   if (f.vagasMin && l.parking != null && l.parking < f.vagasMin) return false;
   const bairro = regionBairro(l.neighborhood);
-  return bairro ? f.bairros.includes(bairro.name) : inRegion({ neighborhood: null, lat: l.lat, lng: l.lng });
+  return bairro ? f.bairros.includes(bairro.name) : inRegion(l, f.bairros);
 }
 
 /** Short pt-BR summary for the admin page. */
@@ -75,7 +73,7 @@ export function describeFilters(f: CollectFilters): string {
     f.areaMin && `${f.areaMin} m² ou mais`,
     f.quartosMin && `${f.quartosMin} quartos ou mais`,
     f.vagasMin && `${f.vagasMin} ${f.vagasMin === 1 ? "vaga" : "vagas"} ou mais`,
-    allBairros(f) ? `os ${REGION_NAMES.length} bairros da região de interesse` : f.bairros.length <= 4 ? f.bairros.join(", ") : `${f.bairros.length} bairros`,
+    defaultBairros(f) ? `os ${DEFAULT_BAIRROS.length} bairros da região de interesse` : f.bairros.length <= 4 ? f.bairros.join(", ") : `${f.bairros.length} bairros`,
   ]
     .filter(Boolean)
     .join(" · ");

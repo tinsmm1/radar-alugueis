@@ -64,6 +64,8 @@ The toolkit's `validate-docs.mjs` validates the **toolkit's own** repository (it
 
 ## Buy mode (added 13/11/2026)
 
+> Historical: since 12/2026 the app only buys. Rentals, yield and financing were removed; the notes below describe the older version.
+
 The hub's second product (Comprar) reuses the pipeline: listings carry `purposes` and a sale price, properties keep separate per-mode aggregates, opportunities run for both markets, and the rent estimate behind the gross yield comes from rental comparables (bairro → regional → whole regional, ≥ 5). Two problems found while checking it in the browser and fixed: the buy accent did not apply (a layered CSS rule loses to unlayered `:root` tokens; now unlayered and more specific), and the simulator's three columns wrapped amounts at laptop widths (now two columns with no wrapping). A parallel agent wrote the buy E2E suite against an isolated build folder; another updated the documentation from the code.
 
 ## Bugs found by tests and live data, then fixed

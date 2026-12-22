@@ -99,7 +99,7 @@ export function GradeBadge({ score, className, long }: { score: number | null | 
   if (score == null) return null;
   const g = gradeOf(score);
   return (
-    <span className={cn(pill, "font-semibold", GRADE_CLASS[g], className)} title={`Avaliação do Radar: ${GRADE_LABEL[g]} (${score}/100). Compara o anúncio com imóveis parecidos e resume a localização.`}>
+    <span className={cn(pill, "font-semibold", GRADE_CLASS[g], className)} title={`Avaliação do Radar: ${GRADE_LABEL[g]} (${score}/100). Pesa localização, tamanho, preço frente a parecidos, estado do imóvel e custos.`}>
       <Award className="size-3" aria-hidden />
       {long ? `Avaliação ${g} · ${GRADE_LABEL[g]}` : g}
       <span className="font-normal opacity-80">· {score}</span>

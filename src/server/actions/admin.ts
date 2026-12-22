@@ -175,7 +175,7 @@ export async function addManualListing(input: z.input<typeof manualSchema>) {
       externalId: `manual-${Date.now()}`, url: m.url || null, title: m.title, description: null, type: m.type,
       condoCents: m.condo == null ? null : Math.round(m.condo * 100), iptuCents: m.iptu == null ? null : Math.round(m.iptu * 100),
       iptuPeriod: m.iptu == null ? null : m.iptuPeriod, otherFeesCents: null, feesNote: null, areaM2: m.area, bedrooms: m.bedrooms, suites: m.suites,
-      bathrooms: m.bathrooms, parking: m.parking, features: m.features as NormalizedListing["features"], advertiserType: m.advertiserType, advertiserName: null,
+      bathrooms: m.bathrooms, parking: m.parking, floor: null, features: m.features as NormalizedListing["features"], advertiserType: m.advertiserType, advertiserName: null,
       photos: [], street: m.street || null, number: m.number || null, neighborhood: m.neighborhood, city: "Belo Horizonte", postalCode: null, lat: null, lng: null, addressHidden: false,
     };
     const valid = normalizedListingSchema.safeParse(candidate);

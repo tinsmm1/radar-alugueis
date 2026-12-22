@@ -70,7 +70,7 @@ export async function refreshCommutes(deadline: number, max = 300): Promise<{ up
   }
   const saved = profile.updatedAt ? new Date(profile.updatedAt) : null;
   const since = saved && !Number.isNaN(saved.getTime()) ? saved : new Date(0);
-  const best = sql`greatest(coalesce(${properties.rentEvalScore}, 0), coalesce(${properties.saleEvalScore}, 0)) desc`;
+  const best = sql`coalesce(${properties.saleEvalScore}, 0) desc`;
   const located = and(eq(properties.status, "ativo"), isNotNull(properties.lat), isNotNull(properties.lng));
   let todo = (await db
     .select({ id: properties.id, lat: properties.lat, lng: properties.lng })

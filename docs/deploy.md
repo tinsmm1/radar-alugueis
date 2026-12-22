@@ -1,8 +1,8 @@
-# Publicar e configurar o Radar Aluguéis BH
+# Publicar e configurar o Radar Apê BH
 
 > Guia do dono, em português. A visão geral com imagens está no [README](../README.md).
 
-O Radar é de uso pessoal: há uma única senha, criada na primeira visita. Ele tem dois modos, escolhidos no seletor **Alugar | Comprar** do topo: o modo vale para busca, mapa, oportunidades, bairros e comparação, e fica lembrado entre as páginas. Tudo roda em planos gratuitos: **Vercel** (app), **Neon** (Postgres com PostGIS) e **GitHub Actions** (agendador).
+O Radar é de uso pessoal: há uma única senha, criada na primeira visita. Ele só trabalha com apartamentos à venda. Tudo roda em planos gratuitos: **Vercel** (app), **Neon** (Postgres com PostGIS) e **GitHub Actions** (agendador).
 
 ## 1. Publicar (cerca de 10 minutos)
 
@@ -15,7 +15,7 @@ O Radar é de uso pessoal: há uma única senha, criada na primeira visita. Ele 
    git add -A
    ```
    ```bash
-   git commit -m "Radar Aluguéis BH"
+   git commit -m "Radar Apê BH"
    ```
    ```bash
    git branch -M main
@@ -32,7 +32,7 @@ O Radar é de uso pessoal: há uma única senha, criada na primeira visita. Ele 
 4. **Redeploy** (Deployments → ⋯ → Redeploy) para o build criar as tabelas.
 5. **Logo depois**, abra `https://<projeto>.vercel.app` e **crie a sua senha**. Quem abre primeiro cria a senha; não deixe para depois.
 6. Em **Administração → Visão geral**, toque em **Executar coleta agora**. A primeira execução baixa as camadas geográficas (SGB, OpenStreetMap, regionais). Se não terminar numa chamada, toque de novo ou espere o agendamento.
-7. Para ver o sistema funcionando antes de ter fontes, use **Administração → Demonstração → Carregar dados de demonstração**. Esses dados são fictícios (imóveis para alugar, à venda e para os dois), aparecem marcados em todas as telas e saem com um clique.
+7. Para ver o sistema funcionando antes de ter fontes, use **Administração → Demonstração → Carregar dados de demonstração**. Esses dados são fictícios, aparecem marcados em todas as telas e saem com um clique.
 
 ## 2. Agendamento diário (06h e 18h)
 
@@ -48,9 +48,9 @@ Se uma chamada falhar, o job do GitHub fica vermelho e o GitHub manda e-mail par
 
 Veja a lista completa e o motivo de cada portal estar pendente em [`docs/fontes.md`](fontes.md). Na prática:
 
-- **Feed de imobiliária (automático):** peça à imobiliária o endereço do feed XML que ela envia ao ZAP/Viva Real (formato VRSync). O feed traz aluguéis e vendas; o Radar separa cada anúncio no modo certo. Cadastre em **Administração → Fontes → Adicionar feed**, registrando quem autorizou. Use **Testar feed** antes.
-- **Planilha:** **Administração → Importar**. Baixe o modelo, preencha e envie. Para vendas, use as colunas `finalidade` (aluguel, venda ou ambos) e `preco_venda`.
-- **Manual:** **Administração → Importar → Cadastrar anúncio**, com o link do anúncio original. Escolha a finalidade (aluguel, venda ou aluguel e venda) e informe o aluguel e/ou o preço de venda.
+- **Feed de imobiliária (automático):** peça à imobiliária o endereço do feed XML que ela envia ao ZAP/Viva Real (formato VRSync). Só os anúncios à venda entram. Cadastre em **Administração → Fontes → Adicionar feed**, registrando quem autorizou. Use **Testar feed** antes.
+- **Planilha:** **Administração → Importar**. Baixe o modelo, preencha e envie. O preço vai na coluna `preco_venda`.
+- **Manual:** **Administração → Importar → Cadastrar anúncio**, com o link do anúncio original. Informe o preço de venda.
 
 ## 4. Camadas oficiais da Prefeitura (opcional, recomendado)
 
@@ -115,6 +115,6 @@ Para o agendamento, use o cron do sistema, chamando a coleta até `"more":false`
 - **Vercel Hobby** e **Neon Free** são para uso pessoal, não comercial.
 - **Dados de anúncios:** só entram fontes autorizadas. Portais que proíbem coleta automática ficam pendentes (veja `docs/fontes.md`).
 - **Análise da localização:** usa bases oficiais e o OpenStreetMap; é um resumo e **não substitui vistoria ou avaliação técnica**. A ausência de registro numa base não significa ausência de risco.
-- **Modo Comprar:** a simulação de compra (entrada, juros, prazo, ITBI de 3% de BH, cartório, SAC ou Price) usa suposições que você pode editar. **Não é proposta de banco nem cálculo oficial de impostos.** O aluguel estimado de um imóvel à venda vem da mediana do aluguel por m² de pelo menos 5 imóveis comparáveis para alugar coletados pelo Radar, e a tela mostra de onde ele veio (mesmo bairro, regional ou toda a regional). O rendimento é bruto: não desconta impostos, vacância nem custos.
+- **Custo à vista:** ITBI, escritura e registro são estimativas editáveis, não cálculo oficial de impostos.
 - **Avaliação do Radar (nota A a E):** compara o anúncio com imóveis parecidos coletados pelo Radar e resume as bases geográficas. Dado que falta conta como neutro e reduz a confiança. Não é avaliação imobiliária, laudo nem vistoria.
 - **Mapa:** algumas localizações são aproximadas (endereço oculto pela fonte ou centro do bairro) e aparecem marcadas assim.

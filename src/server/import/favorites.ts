@@ -22,7 +22,7 @@ export type BatchResult = { accepted: string[]; excluded: Excluded[]; created: n
 function keepKnown(next: NormalizedListing, prev: typeof listings.$inferSelect | undefined): NormalizedListing {
   if (!prev) return next;
   const out: Record<string, unknown> = { ...next };
-  for (const k of ["condoCents", "iptuCents", "iptuPeriod", "areaM2", "bedrooms", "suites", "bathrooms", "parking", "street", "number", "neighborhood", "city", "description"] as const) out[k] ??= prev[k];
+  for (const k of ["condoCents", "iptuCents", "iptuPeriod", "areaM2", "bedrooms", "suites", "bathrooms", "parking", "floor", "street", "number", "neighborhood", "city", "description"] as const) out[k] ??= prev[k];
   if (prev.title) out.title = prev.title;
   if (prev.type) out.type = prev.type;
   if (next.lat == null && prev.lat != null) Object.assign(out, { lat: prev.lat, lng: prev.lng, addressHidden: prev.addressHidden });

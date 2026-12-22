@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isCommercial } from "./apify";
 import { collectFiltersSchema, DEFAULT_COLLECT_FILTERS, describeFilters, isDefaultFilters, keepListing, readCollectFilters } from "./collect-filters";
 import { EMPTY_LISTING, type NormalizedListing } from "./listing";
-import { REGION_BAIRROS } from "./region";
+import { DEFAULT_BAIRROS } from "./region";
 
 const F = DEFAULT_COLLECT_FILTERS;
 const listing = (over: Partial<NormalizedListing>): NormalizedListing => ({ ...EMPTY_LISTING, externalId: "1", type: "apartamento", salePriceCents: 60_000_000, neighborhood: "Buritis", areaM2: 80, bedrooms: 3, ...over });
@@ -10,7 +10,7 @@ const listing = (over: Partial<NormalizedListing>): NormalizedListing => ({ ...E
 describe("collect filters", () => {
   it("defaults to the owner's purchase limits in the region of interest", () => {
     expect(F).toMatchObject({ vendaMin: 450_000, vendaMax: 700_000, areaMin: 70, quartosMin: 2, vagasMin: 2 });
-    expect(F.bairros).toHaveLength(REGION_BAIRROS.length);
+    expect(F.bairros).toEqual(DEFAULT_BAIRROS);
     expect(isDefaultFilters(F)).toBe(true);
     expect(describeFilters(F)).toMatch(/R\$ 450\.000 a R\$ 700\.000 · 70 m² ou mais · 2 quartos ou mais · 2 vagas ou mais/);
   });
@@ -44,6 +44,7 @@ describe("collect filters", () => {
   it("a listing without a bairro stays only when its coordinates are in the region", () => {
     expect(keepListing(listing({ neighborhood: null }), F)).toBe(false);
     expect(keepListing(listing({ neighborhood: null, lat: -19.9379, lng: -43.9345 }), F)).toBe(true); // Savassi
+    expect(keepListing(listing({ neighborhood: null, lat: -19.9379, lng: -43.9345 }), { ...F, bairros: ["Buritis"] })).toBe(false);
     expect(keepListing(listing({ neighborhood: null, lat: -19.8157, lng: -43.9542 }), F)).toBe(false); // Venda Nova
   });
 

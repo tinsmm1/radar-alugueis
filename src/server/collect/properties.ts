@@ -124,7 +124,7 @@ export async function refreshProperties(ids: number[]): Promise<number[]> {
     const [first] = await db.select({ v: priceHistory.salePriceCents }).from(priceHistory).where(and(inArray(priceHistory.listingId, ids), sql`${priceHistory.salePriceCents} is not null`)).orderBy(asc(priceHistory.observedAt)).limit(1);
     const hist = saleOffer ? await lastChange(saleOffer.id) : null;
     const drop = hist ? dropBp(hist.prev, hist.current) : null;
-    const [prop] = await db.select({ geoSource: properties.geoSource, lat: properties.lat, lng: properties.lng }).from(properties).where(eq(properties.id, id));
+    const [prop] = await db.select({ geoSource: properties.geoSource, lat: properties.lat, lng: properties.lng, floor: properties.floor }).from(properties).where(eq(properties.id, id));
     const located = ls.find((l) => l.lat != null && l.lng != null && !l.addressHidden) ?? ls.find((l) => l.lat != null && l.lng != null);
     const location = located
       ? { lat: located.lat!, lng: located.lng!, geoPrecision: located.addressHidden ? "aproximada" : "exata", geoSource: "fonte" }
@@ -132,11 +132,12 @@ export async function refreshProperties(ids: number[]): Promise<number[]> {
     const moved = location != null && (location.lat !== prop?.lat || location.lng !== prop?.lng);
     const features = [...new Set(ls.flatMap((l) => l.features))];
     const neighborhood = pick("neighborhood");
+    const floor = pick("floor");
     await db
       .update(properties)
       .set({
         title: pick("title"), type: pick("type"), neighborhood, neighborhoodKey: normalizeText(neighborhood) || null, street: pick("street"), number: pick("number"),
-        areaM2: area, bedrooms: pick("bedrooms"), suites: pick("suites"), bathrooms: pick("bathrooms"), parking: pick("parking"), features,
+        areaM2: area, bedrooms: pick("bedrooms"), suites: pick("suites"), bathrooms: pick("bathrooms"), parking: pick("parking"), floor, features,
         photo: ls.flatMap((l) => l.photos)[0] ?? null,
         condoCents: canonical.condoCents, iptuMonthlyCents, forSale: Boolean(saleOffer),
         salePriceCents: saleOffer?.salePriceCents ?? null, salePriceM2Cents: pricePerM2(saleOffer?.salePriceCents ?? null, area),
@@ -151,8 +152,10 @@ export async function refreshProperties(ids: number[]): Promise<number[]> {
         lastSeenAt: new Date(Math.max(...ls.map((l) => l.lastSeenAt.getTime()))),
         updatedAt: new Date(),
         search: normalizeText([pick("title"), neighborhood, pick("street"), ls.map((l) => l.advertiserName).join(" ")].join(" ")),
+        // The noise estimate depends on the floor; a new position clears the whole walking analysis below.
+        ...(floor !== prop?.floor ? { placesAt: null } : {}),
         ...(location && moved
-          ? { ...location, geom: location.lat == null ? null : sql`ST_SetSRID(ST_MakePoint(${location.lng}, ${location.lat}), 4326)`, analyzedAt: null, commuteAt: null, analysis: null, riskScore: null, riskLevel: null, floodLevel: null }
+          ? { ...location, geom: location.lat == null ? null : sql`ST_SetSRID(ST_MakePoint(${location.lng}, ${location.lat}), 4326)`, analyzedAt: null, commuteAt: null, placesAt: null, placesSummary: null, locationScore: null, gymWalkM: null, analysis: null, riskScore: null, riskLevel: null, floodLevel: null }
           : {}),
       })
       .where(eq(properties.id, id));

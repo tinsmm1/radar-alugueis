@@ -32,6 +32,8 @@ import { favoriteIds } from "@/server/favorites";
 import { similarProperties } from "@/server/queries/property";
 import { watchFor } from "@/server/queries/watches";
 import { CommutePanel } from "@/components/detail/commute-panel";
+import { NearbyPanel } from "@/components/detail/nearby-panel";
+import type { PlacesSummary } from "@/domain/places";
 import { DecisionPanel } from "@/components/detail/decision-panel";
 import type { CommuteSummary } from "@/domain/commute";
 import { locatedWorkplaces } from "@/domain/profile";
@@ -142,6 +144,9 @@ export default async function PropertyPage({ params }: PageProps<"/imovel/[id]">
               )}
             </div>
           </div>
+          <Section id="a-pe" title="O que há a pé e entorno">
+            <NearbyPanel summary={(p.placesSummary ?? null) as PlacesSummary | null} origin={p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng } : null} />
+          </Section>
           <EvChargerPanel features={p.features} />
           <Section id="avaliacao" title="Avaliação do Radar">
             <EvaluationPanel evaluation={evaluation} />

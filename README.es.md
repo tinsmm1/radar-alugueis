@@ -8,7 +8,9 @@
   <img src="docs/assets/readme/hero-es.svg" alt="Radar Aluguéis BH: elige el alquiler con datos, no a ciegas. Mapa de Belo Horizonte con precios, área de susceptibilidad a inundaciones y una tarjeta de análisis de la ubicación." width="1600" />
 </p>
 
-<h1 align="center">Radar Aluguéis BH</h1>
+<h1 align="center">Radar Apê BH</h1>
+
+> **Nota:** la app ahora se llama **Radar Apê BH** y solo sirve para **comprar** (sin alquiler ni financiación). Esta página describe la versión anterior; la guía actual es el [README en portugués](README.md).
 
 <p align="center">
   <b>Inteligencia inmobiliaria para alquilar o comprar en Belo Horizonte.</b><br />

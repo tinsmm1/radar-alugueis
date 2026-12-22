@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comparableReliability, drivers, evaluate, gradeOf, placeScore, type EvalInput } from "./evaluation";
+import { comparableReliability, drivers, evaluate, gradeOf, placeScore, type EvalInput, type Evaluation } from "./evaluation";
 import type { LocationFacts } from "./risk";
 
 const facts: LocationFacts = {
@@ -15,19 +15,19 @@ const facts: LocationFacts = {
 };
 
 const good: EvalInput = {
-  mode: "aluguel", priceVsMedianPct: 20, comparables: 12, comparableScope: "bairro", recentDropBp: 500, costComplete: true, facts,
-  risk: { score: 0, level: "baixo", confidence: "normal", reasons: [] }, parking: 1, featureCount: 6, areaM2: 70, exactLocation: true, sources: 2,
+  priceVsMedianPct: 20, comparables: 12, comparableScope: "bairro", recentDropBp: 500, costComplete: true, facts,
+  risk: { score: 0, level: "baixo", confidence: "normal", reasons: [] }, parking: 2, bedrooms: 3, featureCount: 6, areaM2: 130, exactLocation: true, sources: 2,
 };
 
+const pricePoints = (e: Evaluation) => e.parts.find((p) => p.key === "preco")!.points;
+
 describe("offer evaluation", () => {
-  it("cheap, complete, safe and well served → A with reasons", () => {
+  it("cheap, large, with the walking analysis unknown → B with reasons", () => {
     const e = evaluate(good);
-    expect(e.score).toBe(100);
-    expect(e.grade).toBe("A");
-    expect(e.confidence).toBe("alta");
+    expect(e.grade).toBe("B");
+    expect(e.confidence).toBe("baixa");
     expect(e.pros.join(" ")).toMatch(/20% abaixo da mediana de 12 imóveis parecidos no mesmo bairro/);
     expect(e.pros.join(" ")).toMatch(/Preço reduzido em 5%/);
-    expect(e.cons).toEqual([]);
   });
   it("geographic risk is a separate note and never changes the grade", () => {
     const risky = evaluate({ ...good, risk: { score: 90, level: "alto", confidence: "normal", reasons: ["inundação: suscetibilidade alta"] } });
@@ -38,27 +38,19 @@ describe("offer evaluation", () => {
   });
   it("expensive → low grade with points of attention", () => {
     const e = evaluate({ ...good, priceVsMedianPct: -25, recentDropBp: null, costComplete: false, risk: { score: 70, level: "alto", confidence: "normal", reasons: ["inundação: suscetibilidade alta"] }, parking: 0 });
-    expect(["D", "E"]).toContain(e.grade);
+    expect(e.score).toBeLessThan(evaluate(good).score);
+    expect(["C", "D", "E"]).toContain(e.grade);
     expect(e.cons.join(" ")).toMatch(/25% acima/);
     expect(e.cons.join(" ")).not.toMatch(/inundação/);
-    expect(e.cons).toContain("Sem vaga de garagem.");
+    expect(e.cons.join(" ")).toMatch(/Sem vaga de garagem/);
   });
   it("unknowns are neutral and lower the confidence, never good news", () => {
     const e = evaluate({ ...good, priceVsMedianPct: null, comparables: 0, comparableScope: null, recentDropBp: null, facts: null, risk: null, exactLocation: false, sources: 1 });
     expect(e.confidence).toBe("baixa");
-    expect(e.parts.find((p) => p.key === "preco")!.points).toBe(25);
+    const price = e.parts.find((p) => p.key === "preco")!;
+    expect(price.points).toBe(Math.round(price.max / 2));
     expect(e.riskNote).toBeNull();
     expect(e.pros.some((p) => /risco/i.test(p))).toBe(false);
-  });
-  it("buying: condo cheaper than similar homes helps, not stated lowers the confidence", () => {
-    const buy = { ...good, mode: "compra" as const };
-    const usual = evaluate({ ...buy, condoVsMedianPct: 0 });
-    expect(usual.pros.join(" ")).toMatch(/Preço por m²/);
-    expect(usual.score).toBeLessThan(evaluate({ ...buy, condoVsMedianPct: 25 }).score);
-    const missing = evaluate({ ...buy, condoVsMedianPct: null, costComplete: false });
-    expect(missing.confidence).toBe("media");
-    expect(missing.cons.join(" ")).toMatch(/não informado/);
-    expect(missing.score).toBeLessThan(usual.score);
   });
   it("grades by thresholds", () => {
     expect([80, 79, 65, 50, 35, 34].map(gradeOf)).toEqual(["A", "B", "B", "C", "D", "E"]);
@@ -90,10 +82,6 @@ describe("evaluation with the owner's profile", () => {
     expect(near.score).toBeGreaterThan(far.score);
     expect(near.commute?.avgOneWayMin).toBe(12);
   });
-  it("custom weights are respected", () => {
-    const e = evaluate({ ...good, commute: commute(30), weights: { preco: 20, custos: 10, deslocamento: 50, servicos: 10, imovel: 10 } });
-    expect(e.parts.find((p) => p.key === "deslocamento")!.max).toBe(50);
-  });
 });
 
 describe("score robustness (audit 2026-11)", () => {
@@ -103,27 +91,20 @@ describe("score robustness (audit 2026-11)", () => {
     expect(comparableReliability(12, "regional")).toBe(0.85);
     const few = evaluate({ ...good, comparables: 5, recentDropBp: null });
     const many = evaluate({ ...good, comparables: 12, recentDropBp: null });
-    expect(few.parts[0].points).toBeLessThan(many.parts[0].points);
+    expect(pricePoints(few)).toBeLessThan(pricePoints(many));
     expect(few.cons.join(" ")).toMatch(/poucos imóveis \(5\)/);
   });
   it("a price far below the comparables is flagged, capped and lowers confidence", () => {
     const e = evaluate({ ...good, priceVsMedianPct: 45, recentDropBp: null });
-    expect(e.parts[0].points).toBeLessThanOrEqual(40);
+    expect(pricePoints(e)).toBeLessThan(e.parts.find((p) => p.key === "preco")!.max);
     expect(e.cons.join(" ")).toMatch(/golpe/);
     expect(e.confidence).not.toBe("alta");
   });
-  it("profile with workplaces but no commute for this home: neutral part, lower confidence", () => {
-    const w = { preco: 40, custos: 12, deslocamento: 20, servicos: 18, imovel: 10 };
-    const e = evaluate({ ...good, weights: w, expectCommute: true, commute: null });
+  it("workplaces but no commute for this home: neutral part, lower confidence", () => {
+    const e = evaluate({ ...good, expectCommute: true, commute: null });
     const part = e.parts.find((p) => p.key === "deslocamento")!;
-    expect(part.points).toBe(10);
-    expect(e.confidence).toBe("media");
-  });
-  it("expensive condo is a point of attention and lowers the grade", () => {
-    const base = evaluate({ ...good, mode: "compra", condoVsMedianPct: 0 });
-    const pricey = evaluate({ ...good, mode: "compra", condoVsMedianPct: -40 });
-    expect(pricey.score).toBeLessThan(base.score);
-    expect(pricey.cons.join(" ")).toMatch(/Condomínio por m² 40% acima/);
+    expect(part.points).toBe(Math.round(part.max / 2));
+    expect(e.confidence).not.toBe("alta");
   });
   it("drivers name the parts that pulled the grade up and down", () => {
     const e = evaluate({ ...good, priceVsMedianPct: -25, recentDropBp: null });

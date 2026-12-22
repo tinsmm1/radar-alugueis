@@ -63,7 +63,7 @@ const toVisit = (v: typeof visits.$inferSelect): VisitView => ({
   id: v.id, propertyId: v.propertyId, at: v.scheduledAt, status: v.status as VisitStatus, brokerName: v.brokerName, brokerPhone: v.brokerPhone, comment: v.comment, rating: v.rating, checklist: parseChecklist(v.checklist),
 });
 
-export type TrackingView = { stage: TrackStage; rating: number | null; condition: Condition | null; note: string | null; discardReason: string | null; sentToBrokerAt: Date | null };
+export type TrackingView = { stage: TrackStage; rating: number | null; condition: Condition | null; floor: number | null; note: string | null; discardReason: string | null; sentToBrokerAt: Date | null };
 export type PropertyTrackingView = { tracking: TrackingView | null; visits: VisitView[]; now: Date };
 
 /** Follow-up of one property for its page: `tracking` is null while it is not followed. */
@@ -74,7 +74,7 @@ export async function trackingFor(propertyId: number): Promise<PropertyTrackingV
     db.select().from(visits).where(eq(visits.propertyId, propertyId)).orderBy(desc(visits.scheduledAt)),
   ]);
   return {
-    tracking: t ? { stage: stageOf(t.stage), rating: t.rating, condition: conditionOf(t.condition), note: t.note, discardReason: t.discardReason, sentToBrokerAt: t.sentToBrokerAt } : null,
+    tracking: t ? { stage: stageOf(t.stage), rating: t.rating, condition: conditionOf(t.condition), floor: t.floor, note: t.note, discardReason: t.discardReason, sentToBrokerAt: t.sentToBrokerAt } : null,
     visits: vs.map(toVisit),
     now: new Date(),
   };
@@ -91,7 +91,7 @@ export async function trackingOf(ids: number[]): Promise<Map<number, { tracking:
   return new Map(ids.map((id) => {
     const t = byId.get(id);
     return [id, {
-      tracking: t ? { stage: stageOf(t.stage), rating: t.rating, condition: conditionOf(t.condition), note: t.note, discardReason: t.discardReason, sentToBrokerAt: t.sentToBrokerAt } : null,
+      tracking: t ? { stage: stageOf(t.stage), rating: t.rating, condition: conditionOf(t.condition), floor: t.floor, note: t.note, discardReason: t.discardReason, sentToBrokerAt: t.sentToBrokerAt } : null,
       done: vs.filter((v) => v.propertyId === id && v.status === "realizada").map(toVisit),
     }];
   }));

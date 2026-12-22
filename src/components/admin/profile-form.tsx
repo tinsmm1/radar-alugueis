@@ -105,7 +105,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
 
       <div className="space-y-2">
         <p className="text-sm font-medium">Peso de cada critério na nota <span className="font-normal text-muted-foreground">(soma {total}; o Radar normaliza para 100)</span></p>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {WEIGHT_KEYS.map((k) => (
             <div key={k} className="space-y-1.5">
               <Label htmlFor={`p-w-${k}`} className="text-xs">{WEIGHT_LABEL[k]}</Label>
@@ -113,7 +113,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
             </div>
           ))}
         </div>
-        <p className="text-xs text-muted-foreground">O risco geográfico continua fora da nota (aparece sempre ao lado). Sem locais cadastrados, o peso do deslocamento é redistribuído.</p>
+        <p className="text-xs text-muted-foreground">O risco geográfico continua fora da nota (aparece sempre ao lado). Localização e tamanho pesam mais; todos os bairros da região ficam perto do trabalho. Sem locais de trabalho cadastrados, o peso do deslocamento é redistribuído.</p>
       </div>
 
       <div className="flex flex-wrap items-center gap-3 rounded-xl border p-3">

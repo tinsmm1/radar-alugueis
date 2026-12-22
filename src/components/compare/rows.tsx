@@ -3,6 +3,7 @@ import { GradeBadge } from "@/components/property/badges";
 import { CONDITION_RANK, comparableFixed, EV_LABEL, EV_RANK, fixedMonthly, type CompareItem } from "@/domain/compare";
 import { brl, m2, meters } from "@/domain/money";
 import type { NearbyPlace } from "@/domain/places";
+import { floorLabel } from "@/domain/floor";
 import { NOISE_LABEL } from "@/domain/places-extras";
 import { CONDITION_LABEL, isLargeArea, STAGE_LABEL } from "@/domain/tracking";
 import { formatVisit } from "@/domain/visits";
@@ -46,10 +47,10 @@ export const ROWS: Row[] = [
   place("Shopping", (i) => i.mall),
   {
     label: "Entorno", best: "max", value: (i) => i.surroundings?.score ?? null, key: (i) => i.surroundings?.distanceM ?? null,
-    show: (i) => (i.surroundings ? <span>{meters(i.surroundings.distanceM)}{sub(`até a vila ou favela mais próxima${i.surroundings.name ? ` (${i.surroundings.name})` : ""}`)}</span> : none("Ainda não analisado")),
+    show: (i) => (i.surroundings ? <span>{meters(i.surroundings.distanceM)}{sub(`até a vila ou favela que mais pesa${i.surroundings.name ? ` (${i.surroundings.name})` : ""}`)}</span> : none("Ainda não analisado")),
   },
   { label: "Barulho", key: (i) => i.noise?.level ?? null, show: (i) => (i.noise ? <span>{NOISE_LABEL[i.noise.level]}{(i.noise.reason ?? i.noise.road) && sub(i.noise.reason ?? i.noise.road)}</span> : none("Ainda não analisado")) },
-  // INTEGRATION: add the "Andar" row here (CompareItem.floor, filled in src/server/queries/compare.ts).
+  { label: "Andar", key: (i) => i.floor, show: (i) => (i.floor == null ? none() : floorLabel(i.floor)) },
   { label: "Estado do imóvel", best: "max", value: (i) => (i.condition ? CONDITION_RANK[i.condition] : null), key: (i) => i.condition, show: (i) => (i.condition ? CONDITION_LABEL[i.condition] : none("Não avaliei")) },
   { label: "Carregador elétrico", best: "max", value: (i) => (i.ev ? EV_RANK[i.ev] : null), key: (i) => i.ev, show: (i) => (i.ev ? EV_LABEL[i.ev] : none()) },
   numeric("Quartos", "max", (i) => i.bedrooms, (v) => v),

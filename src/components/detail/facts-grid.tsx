@@ -1,5 +1,6 @@
-import { Bath, BedDouble, Car, DoorOpen, Home, Ruler } from "lucide-react";
+import { Bath, BedDouble, Building, Car, DoorOpen, Home, Ruler } from "lucide-react";
 import { FEATURE_LABEL, FEATURES, typeLabel, type Feature } from "@/domain/listing";
+import { floorLabel } from "@/domain/floor";
 import { m2 } from "@/domain/money";
 import type { PropertyRow } from "@/server/queries/property";
 import { cn } from "@/lib/utils";
@@ -13,6 +14,7 @@ export function FactsGrid({ p }: { p: PropertyRow }) {
     { icon: DoorOpen, label: "Suítes", value: p.suites ?? "Não informado" },
     { icon: Bath, label: "Banheiros", value: p.bathrooms ?? "Não informado" },
     { icon: Car, label: "Vagas", value: p.parking ?? "Não informado" },
+    { icon: Building, label: "Andar", value: p.floor == null ? "Não informado" : floorLabel(p.floor) },
   ];
   const present = new Set(p.features);
   return (

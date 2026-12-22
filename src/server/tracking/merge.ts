@@ -18,8 +18,7 @@ export async function mergeTracking(old: number, target: number): Promise<void> 
     if (theirs) {
       const merged = {
         ...(mine ? mergeFollowUp(mine, theirs) : mergeFollowUp(theirs, theirs)),
-        // INTEGRATION (floor): once property_tracking.floor exists, uncomment the next line.
-        // floor: mine?.floor ?? theirs.floor,
+        floor: mine?.floor ?? theirs.floor,
       };
       await tx.insert(propertyTracking).values({ ...merged, propertyId: target }).onConflictDoUpdate({ target: propertyTracking.propertyId, set: merged });
     }

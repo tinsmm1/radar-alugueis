@@ -38,7 +38,7 @@ export async function compareItems(ids: number[]): Promise<CompareItem[]> {
     return [{
       id, title: propertyTitle(r), photo: r.photo, url, isDemo: r.isDemo, status: r.status, neighborhood: r.neighborhood, regional: r.regional,
       salePriceCents: r.salePriceCents, salePriceM2Cents: r.salePriceM2Cents, condoCents: r.condoCents, iptuMonthlyCents: r.iptuMonthlyCents,
-      areaM2: r.areaM2, bedrooms: r.bedrooms, suites: r.suites, bathrooms: r.bathrooms, parking: r.parking,
+      areaM2: r.areaM2, bedrooms: r.bedrooms, suites: r.suites, bathrooms: r.bathrooms, parking: r.parking, floor: t?.floor ?? r.floor,
       placesKnown: places != null, approximate: places?.approximate ?? false,
       gym: near("academia"), market: near("supermercado"), drugstore: near("drogaria"), mall: near("shopping"),
       locationScore: r.locationScore ?? places?.score ?? null, surroundings: surroundingsOf(r.placesSummary), noise: noiseOf(r.placesSummary), commuteMinutes: r.commuteMinutes,

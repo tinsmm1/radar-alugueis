@@ -4,7 +4,7 @@ import { bestValue, compareSummary, fixedMonthly, type CompareItem } from "./com
 const home = (id: number, over: Partial<CompareItem> = {}): CompareItem => ({
   id, title: `Apto ${id}`, photo: null, url: null, isDemo: false, status: "ativo", neighborhood: null, regional: null, salePriceCents: 60_000_000, salePriceM2Cents: 600_000, condoCents: null, iptuMonthlyCents: null,
   areaM2: 100, bedrooms: 3, suites: 1, bathrooms: 2, parking: 1, placesKnown: false, approximate: false, gym: null, market: null, drugstore: null, mall: null, locationScore: null, surroundings: null, noise: null,
-  commuteMinutes: null, ev: null, grade: null, stage: null, condition: null, rating: null, note: null, lastVisit: null, ...over,
+  commuteMinutes: null, ev: null, grade: null, stage: null, condition: null, floor: null, rating: null, note: null, lastVisit: null, ...over,
 });
 
 describe("comparison", () => {

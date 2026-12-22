@@ -12,6 +12,8 @@ export type CompareItem = {
   neighborhood: string | null; regional: string | null;
   salePriceCents: number | null; salePriceM2Cents: number | null; condoCents: number | null; iptuMonthlyCents: number | null;
   areaM2: number | null; bedrooms: number | null; suites: number | null; bathrooms: number | null; parking: number | null;
+  /** The owner's floor when confirmed, else the listing's; 0 = ground floor. */
+  floor: number | null;
   /** Walking analysis ran for this property (so "no gym" is a fact, not a gap). */
   placesKnown: boolean;
   approximate: boolean;
@@ -68,7 +70,7 @@ const CRITERIA: Criterion[] = [
     text: (i, ok) => (i.gym ? `Academia ${ok ? "mais perto" : "mais longe"}: ${i.gym.name} a ${meters(i.gym.walkM)} a pé` : "Nenhuma academia encontrada por perto"),
   },
   { weight: 3, step: 20, best: "max", value: (i) => i.areaM2, text: (i, ok, d, o) => `${m2(Math.round(d))} ${ok ? "maior" : "menor"} que ${o} (${m2(i.areaM2)})` },
-  { weight: 2, step: 25, best: "max", value: (i) => i.surroundings?.score ?? null, text: (i, ok) => `Entorno: vila ou favela mais próxima a ${meters(i.surroundings?.distanceM)}, ${ok ? "mais distante" : "mais perto"} que na comparação` },
+  { weight: 2, step: 25, best: "max", value: (i) => i.surroundings?.score ?? null, text: (i, ok) => `Entorno: ${meters(i.surroundings?.distanceM)} até a vila ou favela que mais pesa, ${ok ? "mais distante" : "mais perto"} que na comparação` },
   { weight: 2, step: 0.12, relative: true, best: "min", value: (i) => i.salePriceM2Cents, text: (i, ok, d, o) => `Preço por m² ${pct(d)} ${ok ? "menor" : "maior"} que ${o} (${brl(i.salePriceM2Cents)})` },
   { weight: 1.5, step: 0.12, relative: true, best: "min", value: (i) => i.salePriceCents, text: (i, ok, d, o) => `Preço ${pct(d)} ${ok ? "menor" : "maior"} que ${o} (${brl(i.salePriceCents)})` },
   { weight: 1, step: 0.3, relative: true, best: "min", value: comparableFixed, text: (i, ok, _d, o) => `Condomínio e IPTU ${ok ? "menores" : "maiores"} que ${o} (${brl(comparableFixed(i))}/mês)` },

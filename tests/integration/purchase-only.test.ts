@@ -131,9 +131,11 @@ describe("migration to purchase only", () => {
     expect((await searchProperties(filterFromParams(new URLSearchParams("semVaga=1")))).items.map((p) => p.id)).toEqual([ids.duplex]);
     expect((await searchProperties(filterFromParams(new URLSearchParams("vagasMin=0")))).items.map((p) => p.id)).toEqual(expect.arrayContaining([ids.duplex, ids["apto-venda"]]));
     // 2 bedrooms leave the main list and only come back with a reason.
-    await db.update(properties).set({ bedrooms: 2, saleEval: { score: 90, parts: [{ key: "preco", label: "Preço", points: 48, max: 50 }] } }).where(eq(properties.id, ids["ambos-um"]));
+    await db.update(properties).set({ bedrooms: 2, saleEval: { score: 90, twoBedroom: { worthwhile: false, reasons: [], strength: 0 } } }).where(eq(properties.id, ids["ambos-um"]));
+    expect(await worthTwoBedrooms()).toEqual([]);
+    await db.update(properties).set({ saleEval: { score: 90, twoBedroom: { worthwhile: true, reasons: ["localização excelente"], strength: 1 } } }).where(eq(properties.id, ids["ambos-um"]));
     expect((await newInRegion()).fresh).toEqual([]);
-    expect((await worthTwoBedrooms()).map((t) => [t.card.id, t.reasons])).toEqual([[ids["ambos-um"], ["bom preço frente a parecidos"]]]);
+    expect((await worthTwoBedrooms()).map((t) => [t.card.id, t.reasons])).toEqual([[ids["ambos-um"], ["localização excelente"]]]);
     // Dropped, but not followed: not on the home. Followed: on it. Discarded: gone again.
     await db.update(properties).set({ saleDropBp: 500, saleDroppedAt: ago(5) }).where(eq(properties.id, ids["apto-venda"]));
     expect(await followedDrops()).toEqual([]);
