@@ -28,10 +28,26 @@ function token(): string {
   return t;
 }
 
+/** "robo:usuario~nome": the source runs a store robot directly, without a task saved in the owner's Apify account. */
+const DIRECT = /^robo:([\w.-]+~[\w.-]+)$/;
+export const isDirectRobot = (task: string): boolean => DIRECT.test(task);
+
 export function taskPath(task: string): string {
+  const robot = DIRECT.exec(task);
+  if (robot) return `${API}/acts/${encodeURIComponent(robot[1])}`;
   const id = apifyTaskId(task);
   if (!id) throw new Error("Identificador de tarefa do Apify inválido.");
   return `${API}/actor-tasks/${encodeURIComponent(id)}`;
+}
+
+/** Apify's own explanation of a refusal ("requires approval", "insufficient credit"...). */
+function reason(body: Buffer): string | null {
+  try {
+    const message = (JSON.parse(body.toString("utf8")) as { error?: { message?: unknown } }).error?.message;
+    return typeof message === "string" ? message.slice(0, 200) : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function call(url: string, opts: { method?: "GET" | "POST"; notFound?: "null"; body?: unknown } = {}): Promise<unknown> {
@@ -45,7 +61,7 @@ export async function call(url: string, opts: { method?: "GET" | "POST"; notFoun
     allowRedirectTo: (u) => u.hostname.endsWith("apify.com"),
   });
   if (res.status === 404 && opts.notFound === "null") return null;
-  if (res.status === 401 || res.status === 403) throw new Error(`O Apify recusou o token (HTTP ${res.status}). Confira APIFY_TOKEN.`);
+  if (res.status === 401 || res.status === 403 || res.status === 402) throw new Error(`O Apify recusou o pedido (HTTP ${res.status}). ${reason(res.body) ?? "Confira APIFY_TOKEN."}`);
   if (res.status === 404) throw new Error("Tarefa do Apify não encontrada ou ainda sem execução concluída.");
   if (res.status < 200 || res.status >= 300) throw new Error(`O Apify respondeu HTTP ${res.status}.`);
   try {
@@ -75,6 +91,7 @@ export async function fetchApifyItems(task: string): Promise<unknown[]> {
 
 /** A task searches rent or sale; null when nothing in it says so or it cannot be read. */
 export async function apifyTaskDeal(task: string, name = ""): Promise<Deal> {
+  if (isDirectRobot(task)) return "SALE";
   try {
     return taskDeal(data(await call(taskPath(task))).input, name);
   } catch {

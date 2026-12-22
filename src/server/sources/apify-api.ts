@@ -1,6 +1,6 @@
 import "server-only";
 import { taskDeal } from "@/domain/actor-input";
-import { API, call, data, FINISHED, taskPath } from "./apify-client";
+import { API, call, data, FINISHED, isDirectRobot, taskPath } from "./apify-client";
 
 /** Apify calls of the bulk collection (runs, datasets by page, account credit). */
 type Obj = Record<string, unknown>;
@@ -19,6 +19,8 @@ function toRun(raw: unknown): RunInfo | null {
 /** Robot behind a task: its public name and price. */
 export async function taskActor(task: string): Promise<{ username: string; name: string; pricingInfos: unknown; rent: boolean }> {
   const info = data(await call(taskPath(task)));
+  // A store robot run directly: the answer is the robot itself, and the Radar only asks it for sales.
+  if (isDirectRobot(task)) return { username: text(info.username), name: text(info.name), pricingInfos: info.pricingInfos, rent: false };
   const actId = text(info.actId);
   if (!actId) throw new Error("Não foi possível identificar o robô da tarefa no Apify.");
   const act = data(await call(`${API}/acts/${id(actId)}`));

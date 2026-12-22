@@ -41,7 +41,7 @@ export async function storeListings(source: SourceRow, listings: NormalizedListi
  * Collects one scheduled source with retries (backoff 2 s, 6 s). A failure is recorded on the
  * source and in source_runs, raises a "fonte_falhou" notification and never stops other sources.
  */
-export async function collectSource(source: SourceRow, runId: number | null, deadline = Date.now() + 45_000): Promise<{ status: "ok" | "partial" | "failed" | "skipped" | "pending"; error?: string }> {
+export async function collectSource(source: SourceRow, runId: number | null, deadline = Date.now() + 45_000, opts: { wait?: boolean } = {}): Promise<{ status: "ok" | "partial" | "failed" | "skipped" | "pending"; error?: string }> {
   const db = getDb();
   const adapter = ADAPTERS[source.adapter];
   const started = Date.now();
@@ -49,7 +49,7 @@ export async function collectSource(source: SourceRow, runId: number | null, dea
   let lastError = "";
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     try {
-      const bulk = source.adapter === "apify" ? await collectBulk(source, deadline, (b, quiet) => storeListings(source, b.listings, b.raws, { fullSnapshot: false, quiet })) : null;
+      const bulk = source.adapter === "apify" ? await collectBulk(source, deadline, (b, quiet) => storeListings(source, b.listings, b.raws, { fullSnapshot: false, quiet }), opts) : null;
       // A large run is stored over several steps: no log row until the last one.
       if (bulk && !bulk.done) return { status: "pending", error: bulk.note };
       if (bulk) {

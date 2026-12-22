@@ -78,6 +78,13 @@
       "when": 1797896395426,
       "tag": "0010_somente_compra",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797904188530,
+      "tag": "0011_robo_direto",
+      "breakpoints": true
     }
   ]
 }

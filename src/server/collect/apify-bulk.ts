@@ -25,6 +25,10 @@ const MAX_ROWS = 12_000;
 /** Time kept to plan and start the next run. */
 const PLAN_MS = 12_000;
 
+/** With `wait`, a run in progress is followed for this long and read in the same collection. */
+const FOLLOW_MS = 15 * 60_000;
+const POLL_MS = 8_000;
+
 type Obj = Record<string, unknown>;
 /** Stores one batch; `quiet` skips the "new listing" notifications (first fill of the base). */
 export type StoreBatch = (parsed: ApifyResult, quiet: boolean) => Promise<{ created: number; updated: number; priceChanges: number }>;
@@ -78,11 +82,30 @@ async function readRun(sourceId: number, state: CollectState, info: RunInfo, dea
 /** A run the Radar did not register (started by hand, or before this plan): read as news. */
 const adopt = (info: RunInfo): CollectRun => ({ id: info.id, mode: "novidades", startedAt: info.startedAt, targets: [], maxItems: MAX_ROWS, maxChargeUsd: 0, onlyNew: false, offset: 0, counts: {}, stats: EMPTY_RUN_STATS, ingested: false });
 
+/** Asks for the run until it ends or the step's time is over; a run older than FOLLOW_MS is left to the next collection. */
+async function follow(run: CollectRun, info: RunInfo | null, deadline: number): Promise<{ info: RunInfo | null; waiting: boolean }> {
+  const patient = Date.now() - Date.parse(run.startedAt) < FOLLOW_MS;
+  let current = info;
+  while (patient && current && !current.finished && Date.now() + POLL_MS + PLAN_MS < deadline) {
+    await new Promise((r) => setTimeout(r, POLL_MS));
+    current = await runInfo(run.id);
+  }
+  return { info: current, waiting: patient && Boolean(current) && !current!.finished };
+}
+
+/** Apify reports the usage with some delay: the run just read counts even when the account does not show it yet. */
+function usedSoFar(state: CollectState, reportedUsd: number, cycleStart: Date): number {
+  const c = state.credit;
+  if (!c || !state.run || new Date(c.cycleStart).getTime() !== cycleStart.getTime()) return reportedUsd;
+  return Math.max(reportedUsd, c.usedUsd + (state.run.stats.fetched ? state.run.stats.fetched * c.perItemUsd + c.startFeeUsd : 0));
+}
+
 async function planNext(source: SourceRow, state: CollectState, actor: CollectActor, robot: Awaited<ReturnType<typeof taskActor>>, now: Date): Promise<CollectState> {
   const pricing = actorPricing(basePricing(robot.pricingInfos));
   if (pricing.model !== "per_item") return { ...state, note: "O robô não informa preço por resultado: nenhuma execução iniciada." };
-  const [credit, activeTasks, filters, known] = await Promise.all([accountCredit(now), activeSaleTasks(), getCollectFilters(), activeByBairro(source.id)]);
+  const [account, activeTasks, filters, known] = await Promise.all([accountCredit(now), activeSaleTasks(), getCollectFilters(), activeByBairro(source.id)]);
   const { perItemUsd, startFeeUsd } = pricing;
+  const credit = { ...account, usedUsd: usedSoFar(state, account.usedUsd, account.cycleStart) };
   const plan = planCollect({ actor, state, filters, known, perItemUsd, startFeeUsd, ...credit, now, activeTasks, portalName: zapName });
   const next: CollectState = {
     ...state, sweep: plan.sweep, wide: plan.wide, note: plan.reason,
@@ -100,10 +123,13 @@ async function planNext(source: SourceRow, state: CollectState, actor: CollectAc
 /**
  * One collection of a source whose robot has an adapter: stores the finished run (over as many
  * steps as needed), marks absences after a complete sweep and starts the next run of the plan.
+ * With `wait`, the runs it starts are followed and read in the same collection (the scheduled
+ * chain); the plan itself ends it: each sweep runs once and the news once a day.
  * Returns null for the other robots, which keep the single daily run.
  */
-export async function collectBulk(source: SourceRow, deadline: number, store: StoreBatch, now = new Date()): Promise<BulkResult | null> {
+export async function collectBulk(source: SourceRow, deadline: number, store: StoreBatch, opts: { wait?: boolean } = {}): Promise<BulkResult | null> {
   if (!source.url) return null;
+  const now = new Date();
   let robot: Awaited<ReturnType<typeof taskActor>>;
   try {
     robot = await taskActor(source.url);
@@ -119,7 +145,12 @@ export async function collectBulk(source: SourceRow, deadline: number, store: St
     if (last && last.id !== state.run?.id) state = { ...state, run: adopt(last) };
   }
   if (state.run && !state.run.ingested) {
-    const info = await runInfo(state.run.id);
+    let info = await runInfo(state.run.id);
+    if (opts.wait) {
+      const followed = await follow(state.run, info, deadline);
+      if (followed.waiting) return { done: false, note: `${source.name}: o robô está buscando os anúncios no ZAP`, stats: EMPTY_RUN_STATS, missing: 0 };
+      info = followed.info;
+    }
     if (info && !info.finished) return { done: true, note: "Execução do Apify ainda em andamento: será lida na próxima coleta.", stats: EMPTY_RUN_STATS, missing: 0 };
     if (info) {
       const read = await readRun(source.id, state, info, deadline, store);
@@ -141,5 +172,6 @@ export async function collectBulk(source: SourceRow, deadline: number, store: St
     state = { ...state, note: `Execução do Apify não iniciada: ${(err as Error).message}` };
   }
   await writeState(source.id, state);
-  return { done: true, note: state.note ?? "", ...result };
+  const started = state.run != null && !state.run.ingested;
+  return { done: !(opts.wait && started), note: state.note ?? "", ...result };
 }

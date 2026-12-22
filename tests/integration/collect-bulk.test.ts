@@ -14,7 +14,7 @@ const { collectOverview } = await import("@/server/queries/collect");
 type Row = Record<string, unknown>;
 type Run = { id: string; status: string; startedAt: string; input: Row; caps: URLSearchParams };
 /** Apify as the client sees it: one task of the omkar robot, its runs and their datasets. */
-const apify = { used: 0, rows: [] as Row[], runs: [] as Run[], failAt: -1, pages: [] as string[] };
+const apify = { used: 0, rows: [] as Row[], runs: [] as Run[], failAt: -1, pages: [] as string[], direct: [] as string[] };
 
 vi.mocked(http.safeFetch).mockImplementation(async (url, opts) => {
   const u = new URL(url);
@@ -29,6 +29,7 @@ vi.mocked(http.safeFetch).mockImplementation(async (url, opts) => {
   const byId = /actor-runs\/(\w+)/.exec(u.pathname);
   if (byId) return view(apify.runs.find((r) => r.id === byId[1]));
   if (u.pathname.includes("/actor-tasks/")) return json({ data: { actId: "act1", input: { business: "sale" } } });
+  if (u.pathname.includes("/acts/")) apify.direct.push(u.pathname);
   if (u.pathname.includes("/acts/")) return json({ data: { username: "omkar-cloud", name: "zap-imoveis-scraper", pricingInfos: [{ pricingModel: "PAY_PER_EVENT", startedAt: "2026-01-01", pricingPerEvent: { actorChargeEvents: { listing: { eventPriceUsd: 0.0004 }, details: { eventPriceUsd: 0.0006 } } } }] } });
   if (u.pathname.endsWith("/limits")) return json({ data: { monthlyUsageCycle: { startAt: "2026-12-10T00:00:00Z", endAt: "2027-01-10T00:00:00Z" }, limits: { maxMonthlyUsageUsd: 5 }, current: { monthlyUsageUsd: apify.used } } });
   if (u.pathname.includes("/datasets/")) {
@@ -168,5 +169,32 @@ describe("bulk collection", () => {
     expect(o.byBairro.find((b) => b.name === "Nova Suíça")?.active).toBeGreaterThan(0);
     expect(o.sources[0]).toMatchObject({ credit: { budgetUsd: 4.5 }, next: expect.any(String) });
     expect((await db().select().from(sourceRuns)).some((r) => r.fetched === 450)).toBe(true);
+  });
+
+  it("runs the store robot directly and follows each run in the same collection until the plan ends", async () => {
+    await db().update(sources).set({ status: "pausada" }).where(eq(sources.key, "apify-zap"));
+    const [zap] = await db().insert(sources).values({ key: "zap-robo", adapter: "apify", name: "ZAP Imóveis", url: "robo:omkar-cloud~zap-imoveis-scraper", status: "ativa" }).returning();
+    Object.assign(apify, { runs: [], used: 0, rows: [], direct: [] });
+    const step = () => collectSource(zap, null, Date.now() + 18_000, { wait: true });
+    expect((await step()).status).toBe("pending"); // started
+    expect(apify.direct[0]).toBe("/v2/acts/omkar-cloud~zap-imoveis-scraper");
+    expect((await step()).status).toBe("pending"); // still running
+    expect(apify.runs).toHaveLength(1);
+    const modes: unknown[] = [];
+    let status = "pending";
+    for (let i = 0; i < 12 && status === "pending"; i++) {
+      const run = apify.runs.at(-1)!;
+      if (run.status === "RUNNING") {
+        modes.push([run.input.listingType, run.input.minParking ?? null]);
+        finish(modes.length === 1 ? [row(2_001, { neighborhood: "Sion", search_input: "Sion, Belo Horizonte" })] : [row(2_001 + modes.length)]);
+      }
+      status = (await step()).status;
+    }
+    expect(status).toBe("ok");
+    expect(modes.slice(0, 3)).toEqual([["used", 2], ["new_development", 2], ["used", null]]);
+    expect(modes.length).toBeLessThanOrEqual(4);
+    // The account still shows no usage, but what was read already counts against the credit.
+    const [stored] = await db().select().from(sources).where(eq(sources.id, zap.id));
+    expect(stateOf(stored.assessment).credit!.usedUsd).toBeGreaterThan(0);
   });
 });
