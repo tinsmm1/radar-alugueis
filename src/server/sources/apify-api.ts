@@ -32,11 +32,11 @@ export const lastRun = async (task: string): Promise<RunInfo | null> => toRun(aw
 export const runInfo = async (runId: string): Promise<RunInfo | null> => toRun(await call(`${API}/actor-runs/${id(runId)}`, { notFound: "null" }));
 
 /** What the robot itself says about a run (its last message and the end of its log), to find out why it brought little. */
-export async function runReport(runId: string): Promise<{ status: string; message: string; items: number | null; log: string } | null> {
+export async function runReport(runId: string): Promise<{ status: string; message: string; items: number | null; datasetId: string; log: string } | null> {
   const r = data(await call(`${API}/actor-runs/${id(runId)}`, { notFound: "null" }));
   if (!text(r.id)) return null;
   const set = data(await call(`${API}/datasets/${id(text(r.defaultDatasetId))}`, { notFound: "null" }));
-  return { status: text(r.status), message: text(r.statusMessage).slice(0, 500), items: typeof set.itemCount === "number" ? set.itemCount : null, log: (await rawText(`${API}/actor-runs/${id(runId)}/log`)).slice(-6_000) };
+  return { status: text(r.status), message: text(r.statusMessage).slice(0, 500), items: typeof set.itemCount === "number" ? set.itemCount : null, datasetId: text(r.defaultDatasetId), log: (await rawText(`${API}/actor-runs/${id(runId)}/log`)).slice(-6_000) };
 }
 
 /** Rows `offset`..`offset + limit`, exactly as pushed: "clean" could return fewer and break the paging. */

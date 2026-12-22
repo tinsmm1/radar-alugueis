@@ -103,6 +103,7 @@ export default async function RunsPage({ searchParams }: { searchParams: Promise
           {reports.map((r) => (
             <div key={r.source} className="space-y-2 text-sm">
               <p><b>{r.source}</b>: {r.status}{r.items != null && `, ${r.items.toLocaleString("pt-BR")} linhas`}. {r.message}</p>
+              {r.dropped.length > 0 && <p className="text-muted-foreground">Lidos e não guardados: {r.dropped.map((d) => `${d.reason} (${d.n.toLocaleString("pt-BR")})`).join(", ")}.</p>}
               {r.log && <pre className="max-h-96 overflow-auto rounded-lg border bg-muted/40 p-3 text-xs whitespace-pre-wrap">{r.log}</pre>}
             </div>
           ))}

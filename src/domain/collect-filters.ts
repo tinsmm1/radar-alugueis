@@ -63,6 +63,17 @@ export function keepListing(l: NormalizedListing, f: CollectFilters): boolean {
   return bairro ? f.bairros.includes(bairro.name) : inRegion(l, f.bairros);
 }
 
+/** Why a listing stays out, in one or two words (admin report). */
+export function dropReason(l: NormalizedListing, f: CollectFilters): string | null {
+  if (keepListing(l, f)) return null;
+  if (!l.purposes.includes("compra") || l.salePriceCents == null) return "sem preço de venda";
+  if ((f.vendaMin && l.salePriceCents < f.vendaMin * 100) || (f.vendaMax && l.salePriceCents > f.vendaMax * 100)) return "preço";
+  if (f.areaMin && l.areaM2 != null && l.areaM2 < f.areaMin) return "área";
+  if (f.quartosMin && l.bedrooms != null && l.bedrooms < f.quartosMin) return "quartos";
+  if (f.vagasMin && l.parking != null && l.parking < f.vagasMin) return "vagas";
+  return `bairro ${l.neighborhood ?? "não informado"}${l.city && !/belo horizonte/i.test(l.city) ? ` (${l.city})` : ""}`;
+}
+
 /** Short pt-BR summary for the admin page. */
 export function describeFilters(f: CollectFilters): string {
   const brl = (v: number) => `R$ ${v.toLocaleString("pt-BR")}`;
