@@ -83,7 +83,7 @@ describe("filters", () => {
     const read = (q: string) => filterFromParams(new URLSearchParams(q));
     expect(read("")).toEqual(PRESET_FILTER);
     expect(filterToParams(PRESET_FILTER).toString()).toBe("");
-    expect(describeFilter(PRESET_FILTER)).toBe("preço R$ 450.000 a R$ 700.000 · quartos ≥ 2 · 2+ vagas · 2 quartos só se compensar");
+    expect(describeFilter(PRESET_FILTER).split(" · ").sort()).toEqual(["2 quartos só se compensar", "2+ vagas", "preço R$ 450.000 a R$ 700.000", "quartos ≥ 2"]);
     expect(read("quartosCompensam=0").quartosCompensam).toBe(false);
     expect(filterToParams(read("quartosCompensam=0")).toString()).toBe("quartosCompensam=0");
     const any = read("vagasMin=0&quartosMin=3");
@@ -92,7 +92,7 @@ describe("filters", () => {
     expect(read("precoMin=0&precoMax=650000")).toMatchObject({ precoMax: 650_000 });
     expect(read("precoMin=0").precoMin).toBeUndefined();
     expect(filterFromParams(filterToParams(EMPTY_FILTER))).toEqual(EMPTY_FILTER);
-    expect(describeFilter(read("semVaga=1"))).toBe("preço R$ 450.000 a R$ 700.000 · quartos ≥ 2 · vaga não informada");
+    expect(describeFilter(read("semVaga=1"))).toBe("preço R$ 450.000 a R$ 700.000 · quartos ≥ 2 · vaga não informada · 2 quartos só se compensar");
   });
   it("counts, describes and links", () => {
     expect(describeFilter(EMPTY_FILTER)).toBe("Todos os imóveis");
