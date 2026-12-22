@@ -2,6 +2,8 @@ import { ExternalLink, Info, ShieldAlert } from "lucide-react";
 import { CATEGORY_HELP, CATEGORY_LABEL } from "@/domain/layers";
 import { meters } from "@/domain/money";
 import { analysisItems, INDEX_DISCLAIMER, INDEX_LABEL, LEVEL_LABEL, NO_RECORD_NOTE, riskIndex, type AnalysisItem, type ItemLevel, type LocationFacts } from "@/domain/risk";
+import type { Nearest } from "@/domain/places-extras";
+import { withWalkItems } from "@/domain/walk-items";
 import { RISK_CLASS } from "@/components/property/badges";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -55,7 +57,7 @@ function Item({ item }: { item: AnalysisItem }) {
 }
 
 /** "Análise da localização": risk index card + items grouped by theme, each with class, source, date and link. */
-export function LocationAnalysis({ facts, analyzedAt }: { facts: LocationFacts | null; analyzedAt: Date | null }) {
+export function LocationAnalysis({ facts, nearest, analyzedAt }: { facts: LocationFacts | null; nearest: Nearest | null; analyzedAt: Date | null }) {
   if (!facts) {
     return (
       <p className="flex gap-2 rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
@@ -65,7 +67,7 @@ export function LocationAnalysis({ facts, analyzedAt }: { facts: LocationFacts |
     );
   }
   const idx = riskIndex(facts);
-  const items = analysisItems(facts);
+  const items = withWalkItems(analysisItems(facts), nearest);
   return (
     <div className="space-y-5">
       <div className="grid gap-4 rounded-xl border bg-gradient-to-br from-card to-accent/30 p-4 sm:grid-cols-[auto_1fr]">

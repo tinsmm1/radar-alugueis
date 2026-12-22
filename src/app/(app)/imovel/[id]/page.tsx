@@ -176,7 +176,7 @@ export default async function PropertyPage({ params }: PageProps<"/imovel/[id]">
             </Section>
           )}
           <Section id="analise" title="Análise da localização">
-            <LocationAnalysis facts={d.facts} analyzedAt={p.analyzedAt} />
+            <LocationAnalysis facts={d.facts} nearest={nearestOf(p.placesSummary)} analyzedAt={p.analyzedAt} />
           </Section>
           <Section id="historico" title="Histórico de preços">
             <PriceHistory history={d.history} listings={d.listings} dropBp={p.saleDropBp} droppedAt={p.saleDroppedAt} />
