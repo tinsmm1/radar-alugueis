@@ -8,7 +8,9 @@ import { cn } from "@/lib/utils";
 import { EvChargerBadge, GradeBadge, DemoBadge, DropBadge, OpportunityBadges, ParkingBadge, PrecisionBadge, RiskBadge, SourceBadges } from "./badges";
 import { CardPhotos } from "./card-photos";
 import { CompareButton } from "./compare-button";
+import { nearestOf } from "@/domain/places-extras";
 import { LocationBadge } from "./location-badge";
+import { AddressLine, NearestPlaces } from "./nearest-places";
 import { FavoriteButton } from "./favorite-button";
 
 export function relativeTime(d: Date | string | null): string {
@@ -47,6 +49,10 @@ export function PropertyCardView({ p, favorite, selected, compact }: { p: Proper
         </div>
       </div>
       <div className="space-y-2.5 p-3.5">
+        <div className="space-y-1.5">
+          <AddressLine street={!p.addressHidden && p.street} number={p.number} neighborhood={p.neighborhood} />
+          <NearestPlaces nearest={nearestOf(p.places)} />
+        </div>
         <div>
           <div className="flex items-baseline justify-between gap-2">
             <p className="text-lg leading-tight font-semibold tracking-tight">{p.forSale ? brl(p.salePriceCents) : "Não está à venda"}</p>
@@ -58,7 +64,7 @@ export function PropertyCardView({ p, favorite, selected, compact }: { p: Proper
         </div>
         <div>
           <h3 className="line-clamp-1 text-sm font-medium">{title}</h3>
-          <p className="line-clamp-1 text-xs text-muted-foreground">{[p.neighborhood, p.regional && `Regional ${p.regional}`].filter(Boolean).join(" · ") || "Bairro não informado"}</p>
+          <p className="line-clamp-1 text-xs text-muted-foreground">{p.regional ? `Regional ${p.regional}` : "Regional não informada"}</p>
         </div>
         <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-foreground/80">
           <li className="inline-flex items-center gap-1"><Ruler className="size-3.5 text-muted-foreground" />{m2(p.areaM2)}</li>
@@ -74,7 +80,7 @@ export function PropertyCardView({ p, favorite, selected, compact }: { p: Proper
           <EvChargerBadge features={p.features} />
           <ParkingBadge parking={p.parking} />
           <GradeBadge score={p.saleEvalScore} />
-          <LocationBadge label={p.locationLabel} score={p.locationScore} gymWalkM={p.gymWalkM} />
+          <LocationBadge label={p.locationLabel} score={p.locationScore} />
           <RiskBadge level={p.riskLevel} score={p.riskScore} />
           <OpportunityBadges data={p.saleOpportunity} max={compact ? 1 : 2} />
           <PrecisionBadge precision={p.geoPrecision} />

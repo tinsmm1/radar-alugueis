@@ -1,5 +1,6 @@
 import type { BrokerItem } from "./broker";
 import { WALK_LIMIT_M, type LocationLabel } from "./places";
+import type { Nearest } from "./places-extras";
 import { hasDropped, type PriceFollow } from "./price-follow";
 import { normalizeText } from "./text";
 import type { Condition, TrackStage } from "./tracking";
@@ -22,7 +23,7 @@ export type BoardItem = BrokerItem & {
   sentToBrokerAt: Date | null;
   updatedAt: Date;
   gymWalkM: number | null;
-  gymName: string | null;
+  nearest: Nearest | null;
   locationScore: number | null;
   locationLabel: LocationLabel | null;
   /** Position is approximate, so walking distances are too. */

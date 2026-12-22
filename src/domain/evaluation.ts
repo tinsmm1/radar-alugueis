@@ -1,7 +1,6 @@
 import { meters } from "./money";
 import type { LocationFacts, RiskIndex } from "./risk";
 import type { CommuteSummary } from "./commute";
-import type { Negotiation } from "./negotiation";
 import type { WeightKey } from "./profile";
 import type { PlacesSummary } from "./places";
 import type { TwoBedroomCase } from "./two-bedrooms";
@@ -49,8 +48,6 @@ export type EvalInput = {
   /** state of the home, from the owner when marked, else from the listing text (src/domain/condition.ts). */
   condition?: Condition | null;
   conditionSource?: "dono" | "anuncio" | null;
-  /** Negotiation plan, carried in the stored evaluation for the property page. */
-  negotiation?: Negotiation | null;
 };
 
 export type Grade = "A" | "B" | "C" | "D" | "E";
@@ -67,7 +64,6 @@ export type Evaluation = {
   /** Geographic risk (landslide, flood...) shown with the grade but never counted in it. */
   riskNote?: string | null;
   commute?: CommuteBrief | null;
-  negotiation?: Negotiation | null;
   /** 2 bedrooms only: whether something compensates (src/domain/two-bedrooms.ts). */
   twoBedroom?: TwoBedroomCase | null;
 };

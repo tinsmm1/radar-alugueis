@@ -8,7 +8,7 @@ import { compactChecklist, isLargeArea, parseChecklist, stageAfterCancel } from 
 const item = (over: Partial<BoardItem>): BoardItem => ({
   id: 1, title: "Apto", photo: null, regional: "Centro-Sul", neighborhood: "Sion", street: "Rua A", number: "1", lat: null, lng: null, geoPrecision: null, addressHidden: false,
   salePriceCents: 60_000_000, salePriceM2Cents: null, areaM2: 95, bedrooms: 3, parking: 1, url: "https://ex.com/1", status: "ativo", isDemo: false, stage: "analise", rating: null, condition: null,
-  note: null, discardReason: null, sentToBrokerAt: null, updatedAt: new Date(0), gymWalkM: 400, gymName: null, locationScore: null, evalScore: null, locationLabel: null, approximate: false, surroundingsM: null, nextVisit: null, ...over,
+  note: null, discardReason: null, sentToBrokerAt: null, updatedAt: new Date(0), gymWalkM: 400, nearest: null, locationScore: null, evalScore: null, locationLabel: null, approximate: false, surroundingsM: null, nextVisit: null, ...over,
 });
 
 describe("stages and checklist", () => {

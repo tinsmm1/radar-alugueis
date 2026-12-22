@@ -124,8 +124,12 @@ function sortFor(f: Filter): SQL[] {
   }
 }
 
+/** The source hides the street and no other listing of the same home states it. */
+export const addressHidden = sql<boolean>`(exists (select 1 from listings l where l.property_id = "properties"."id" and l.address_hidden)
+  and not exists (select 1 from listings l where l.property_id = "properties"."id" and l.street is not null and not l.address_hidden))`;
+
 export const cardColumns = {
-  id: p.id, title: p.title, type: p.type, neighborhood: p.neighborhood, regional: p.regional, street: p.street, photo: p.photo,
+  id: p.id, title: p.title, type: p.type, neighborhood: p.neighborhood, regional: p.regional, street: p.street, number: p.number, photo: p.photo,
   condoCents: p.condoCents, iptuMonthlyCents: p.iptuMonthlyCents, areaM2: p.areaM2, bedrooms: p.bedrooms, suites: p.suites, bathrooms: p.bathrooms, parking: p.parking,
   features: p.features, sourceKeys: p.sourceKeys, listingCount: p.listingCount, status: p.status, isDemo: p.isDemo, lastSeenAt: p.lastSeenAt,
   firstSeenAt: p.firstSeenAt, lat: p.lat, lng: p.lng, geoPrecision: p.geoPrecision,
@@ -136,13 +140,17 @@ export const cardColumns = {
   locationScore: p.locationScore, gymWalkM: p.gymWalkM, inRegion: p.inRegion, floor: p.floor,
   /** Label of the walking analysis (src/domain/places.ts), qualified for the same reason as the photos below. */
   locationLabel: sql<string | null>`"properties"."places_summary"->>'label'`,
+  /** Only the nearest gym, supermarket and drugstore, in the shape `nearestOf` reads. */
+  places: sql<unknown>`case when "properties"."places_summary" is null then null else jsonb_build_object('approximate', "properties"."places_summary"->'approximate', 'nearby', jsonb_build_object(
+    'academia', jsonb_build_array("properties"."places_summary"#>'{nearby,academia,0}'), 'supermercado', jsonb_build_array("properties"."places_summary"#>'{nearby,supermercado,0}'), 'drogaria', jsonb_build_array("properties"."places_summary"#>'{nearby,drogaria,0}'))) end`,
+  addressHidden,
   /** Up to 12 photos of the listing with the most photos (card carousel). The outer column is
    *  written qualified on purpose: Drizzle renders select-list columns unqualified, and a bare
    *  "id" inside this subquery would resolve to listings.id (every card got the wrong photos). */
   photos: sql<string[] | null>`(select l.photos[1:12] from listings l where l.property_id = "properties"."id" and cardinality(l.photos) > 0 order by cardinality(l.photos) desc limit 1)`,
 };
-type CardColumn = Exclude<keyof typeof cardColumns, "photos" | "locationLabel">;
-export type PropertyCard = { [K in CardColumn]: (typeof cardColumns)[K]["_"]["data"] | null } & { id: number; features: string[]; sourceKeys: string[]; photos: string[] | null; locationLabel: string | null };
+type CardColumn = Exclude<keyof typeof cardColumns, "photos" | "locationLabel" | "places" | "addressHidden">;
+export type PropertyCard = { [K in CardColumn]: (typeof cardColumns)[K]["_"]["data"] | null } & { id: number; features: string[]; sourceKeys: string[]; photos: string[] | null; locationLabel: string | null; places: unknown; addressHidden: boolean };
 
 export const PAGE_SIZE = 24;
 

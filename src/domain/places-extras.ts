@@ -1,4 +1,4 @@
-import type { PlacesSummary } from "./places";
+import type { NearbyPlace, PlacesSummary } from "./places";
 
 /**
  * Defensive readers of the stored places summary (jsonb): `surroundings` and `noise` are
@@ -32,4 +32,22 @@ export function noiseOf(summary: unknown): Noise | null {
 export function placesOf(raw: unknown): PlacesSummary | null {
   const s = raw as PlacesSummary | null;
   return s && typeof s === "object" && s.nearby && typeof s.nearby === "object" ? s : null;
+}
+
+/** The three everyday places shown first on every card and page, in the owner's order. */
+export const NEAREST_KINDS = ["academia", "supermercado", "drogaria"] as const;
+export type NearestKind = (typeof NEAREST_KINDS)[number];
+/** `about`: an estimate, or measured from an approximate position. */
+export type NearestPlace = { name: string; walkM: number; walkMin: number; about: boolean };
+export type Nearest = Record<NearestKind, NearestPlace | null>;
+
+/** Nearest gym, supermarket and drugstore with their names; null while the home was not analysed. */
+export function nearestOf(raw: unknown): Nearest | null {
+  const s = placesOf(raw);
+  if (!s) return null;
+  const first = (kind: NearestKind): NearestPlace | null => {
+    const x = (s.nearby[kind] as Array<NearbyPlace | null> | undefined)?.[0];
+    return x && num(x.walkM) != null ? { name: x.name, walkM: x.walkM, walkMin: x.walkMin, about: Boolean(s.approximate) || x.method === "estimativa" } : null;
+  };
+  return { academia: first("academia"), supermercado: first("supermercado"), drogaria: first("drogaria") };
 }

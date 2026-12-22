@@ -18,7 +18,7 @@ export function CompareTable({ items }: { items: CompareItem[] }) {
   const [onlyDiff, setOnlyDiff] = useState(false);
   const several = items.length > 1;
   const summary = new Map(compareSummary(items).map((s) => [s.id, s]));
-  const rows = ROWS.filter((r) => !onlyDiff || !several || new Set(items.map(r.key)).size > 1);
+  const rows = ROWS.filter((r) => !(r.onlyWhenKnown && items.every((i) => r.key(i) == null)) && (!onlyDiff || !several || new Set(items.map(r.key)).size > 1));
   return (
     <div className="space-y-3">
       {several && (

@@ -80,13 +80,12 @@ export default async function GuidePage() {
         <p className="mt-3 text-sm"><Link href={searchHref({ ordem: "melhor_avaliacao", deslocamentoMax: g.hasWorkplaces ? g.maxCommuteMin : undefined })} className="font-medium text-primary hover:underline">Ver todos na busca →</Link></p>
       </Step>
 
-      <Step n={5} icon={Scale} title="Como fechar bem" description="Em cada imóvel, a seção Negociação e decisão traz o plano de proposta (abrir, meta, teto), se cabe no seu dinheiro e a lista do que conferir antes de assinar.">
+      <Step n={5} icon={Scale} title="Como fechar bem" description="Os últimos passos antes de assinar.">
         <ol className="list-decimal space-y-1 pl-5 text-sm">
           <li>Compare 3 a 5 finalistas lado a lado em <Link href="/comparar" className="text-primary hover:underline">Comparar</Link>.</li>
           <li>Visite no seu horário de saída para o trabalho e, se puder, num dia de chuva.</li>
-          <li>Proponha começando pelo valor de abertura e use a mediana dos parecidos como argumento.</li>
           <li>Antes do sinal, peça matrícula atualizada, certidões e a quitação do condomínio.</li>
-          <li>Acompanhe o preço dos finalistas: o Radar avisa reduções e quando a meta for atingida.</li>
+          <li>Acompanhe o preço dos finalistas: o Radar avisa reduções e quando o preço chegar ao seu alvo.</li>
         </ol>
       </Step>
     </div>

@@ -143,6 +143,6 @@ export function evaluatePurchase(i: EvalInput): Evaluation {
   return {
     score, grade, label: GRADE_LABEL[grade], confidence: guessed === 0 ? "alta" : guessed <= 20 ? "media" : "baixa", parts,
     pros: used.flatMap((k) => readings[k].pros), cons: [...(parking ? [parking] : []), ...used.flatMap((k) => readings[k].cons)],
-    riskNote: riskNoteOf(i.risk), commute: i.commute ? commuteBrief(i.commute) : null, negotiation: i.negotiation ?? null, twoBedroom: two,
+    riskNote: riskNoteOf(i.risk), commute: i.commute ? commuteBrief(i.commute) : null, twoBedroom: two,
   };
 }

@@ -118,7 +118,7 @@ describe("purchase funnel", () => {
     await ok(actions.setCondition(id, "reformado"));
     await ok(actions.scheduleVisit(id, form(inHours(26))));
     await ok(actions.scheduleVisit(id, form(inHours(2))));
-    expect((await boardItems()).find((i) => i.id === id)).toMatchObject({ gymName: "Smart Fit", locationLabel: "excelente", surroundingsM: 700, condition: "reformado", sentToBrokerAt: null, addressHidden: false, url: `https://ex.com/${n}` });
+    expect((await boardItems()).find((i) => i.id === id)).toMatchObject({ nearest: { academia: { name: "Smart Fit", walkM: 300, walkMin: 4, about: false }, supermercado: null, drogaria: null }, locationLabel: "excelente", surroundingsM: 700, condition: "reformado", sentToBrokerAt: null, addressHidden: false, url: `https://ex.com/${n}` });
     const next = (await boardItems()).find((i) => i.id === id)!.nextVisit!;
     expect(Math.abs(next.at.getTime() - Date.now() - 2 * HOUR)).toBeLessThan(61_000); // the earliest one
     expect(await ok(actions.confirmSentToBroker([id]))).toBe(1);

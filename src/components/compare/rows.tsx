@@ -13,6 +13,8 @@ export type Row = {
   show: (i: CompareItem) => React.ReactNode;
   /** What makes two cells "equal" for the "só diferenças" toggle. */
   key: (i: CompareItem) => string | number | null;
+  /** Hidden when no compared home states it. */
+  onlyWhenKnown?: boolean;
   /** Number compared for the highlight; omitted rows get none. */
   value?: (i: CompareItem) => number | null;
   best?: "min" | "max";
@@ -52,7 +54,7 @@ export const ROWS: Row[] = [
   { label: "Barulho", key: (i) => i.noise?.level ?? null, show: (i) => (i.noise ? <span>{NOISE_LABEL[i.noise.level]}{(i.noise.reason ?? i.noise.road) && sub(i.noise.reason ?? i.noise.road)}</span> : none("Ainda não analisado")) },
   { label: "Andar", key: (i) => i.floor, show: (i) => (i.floor == null ? none() : floorLabel(i.floor)) },
   { label: "Estado do imóvel", best: "max", value: (i) => (i.condition ? CONDITION_RANK[i.condition] : null), key: (i) => i.condition, show: (i) => (i.condition ? CONDITION_LABEL[i.condition] : none("Não avaliei")) },
-  { label: "Carregador elétrico", best: "max", value: (i) => (i.ev ? EV_RANK[i.ev] : null), key: (i) => i.ev, show: (i) => (i.ev ? EV_LABEL[i.ev] : none()) },
+  { label: "Carregador elétrico", onlyWhenKnown: true, best: "max", value: (i) => (i.ev ? EV_RANK[i.ev] : null), key: (i) => i.ev, show: (i) => (i.ev ? EV_LABEL[i.ev] : none()) },
   numeric("Quartos", "max", (i) => i.bedrooms, (v) => v),
   numeric("Suítes", "max", (i) => i.suites, (v) => v),
   numeric("Banheiros", "max", (i) => i.bathrooms, (v) => v),

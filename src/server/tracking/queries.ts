@@ -1,11 +1,11 @@
 import "server-only";
 import { asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { inPreset, onSale } from "../search";
+import { addressHidden, inPreset, onSale } from "../search";
 import { properties, propertyTracking, visits } from "@/db/schema";
 import type { BoardItem } from "@/domain/board";
 import { TYPE_LABEL, type PropertyType } from "@/domain/listing";
-import { placesOf, surroundingsOf } from "@/domain/places-extras";
+import { nearestOf, placesOf, surroundingsOf } from "@/domain/places-extras";
 import { STAGES, isCondition, isStage, parseChecklist, type Checklist, type Condition, type TrackStage, type VisitStatus } from "@/domain/tracking";
 import { priceFollows } from "../follow/queries";
 import { isOverdue, type PlaceRef } from "@/domain/visits";
@@ -15,10 +15,6 @@ const p = properties;
 /** "properties"."id" is written qualified on purpose (see cardColumns in ../search). */
 export const listingUrl = sql<string | null>`(select l.url from listings l where l.property_id = "properties"."id" and l.url is not null
   order by (l.status = 'ativo') desc, ('compra' = any(l.purposes)) desc, l.sale_price_cents asc nulls last, l.id limit 1)`;
-/** True when every listing that knows the street asked not to show it. */
-const addressHidden = sql<boolean>`(exists (select 1 from listings l where l.property_id = "properties"."id" and l.address_hidden)
-  and not exists (select 1 from listings l where l.property_id = "properties"."id" and l.street is not null and not l.address_hidden))`;
-
 const placeColumns = { street: p.street, number: p.number, neighborhood: p.neighborhood, lat: p.lat, lng: p.lng, geoPrecision: p.geoPrecision, addressHidden };
 
 export const propertyTitle = (r: { title: string | null; type: string | null }): string =>
@@ -48,7 +44,7 @@ export async function boardItems(): Promise<BoardItem[]> {
     const places = placesOf(placesSummary);
     return {
       ...r, title: propertyTitle({ title: r.title, type }), stage: stageOf(t.stage), rating: t.rating, condition: conditionOf(t.condition), note: t.note, discardReason: t.discardReason,
-      sentToBrokerAt: t.sentToBrokerAt, updatedAt: t.updatedAt, gymName: places?.nearby.academia?.[0]?.name ?? null, locationLabel: places?.label ?? null,
+      sentToBrokerAt: t.sentToBrokerAt, updatedAt: t.updatedAt, nearest: nearestOf(placesSummary), locationLabel: places?.label ?? null,
       approximate: places?.approximate ?? false, surroundingsM: surroundingsOf(placesSummary)?.distanceM ?? null, nextVisit: nextOf.get(r.id) ?? null, follow: follows.get(r.id) ?? null,
     };
   });

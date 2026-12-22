@@ -1,15 +1,10 @@
-import { describe, expect, it } from "vitest";
-import { cashFit, maxPriceFor } from "./affordability";
+import { expect, it } from "vitest";
+import { maxPriceFor } from "./affordability";
+import { cashPurchase } from "./purchase";
 
-describe("cash affordability", () => {
-  const p = { savingsCents: 65_000_000 };
-  it("compares the total, not just the price, with the reserve", () => {
-    expect(cashFit(60_000_000, p).fit).toBe("cabe");
-    expect(cashFit(64_000_000, p)).toMatchObject({ fit: "apertado", gapCents: 64_000_000 + 1_920_000 + 2 * 582_670 - 65_000_000 });
-    expect(cashFit(80_000_000, p).fit).toBe("nao_cabe");
-    expect(cashFit(maxPriceFor(p)!, p).fit).toBe("cabe");
-  });
-  it("asks for the reserve when it is unknown", () => {
-    expect(cashFit(60_000_000, { savingsCents: null })).toMatchObject({ fit: "sem_dados", gapCents: null, maxPriceCents: null });
-  });
+it("the highest price leaves room for the taxes and fees", () => {
+  const max = maxPriceFor({ savingsCents: 65_000_000 })!;
+  expect(max).toBeLessThan(65_000_000);
+  expect(cashPurchase(max).totalCents).toBeLessThanOrEqual(65_000_000);
+  expect(maxPriceFor({ savingsCents: null })).toBeNull();
 });

@@ -56,7 +56,7 @@ export function NearbyPanel({ summary, origin }: { summary: PlacesSummary | null
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <LocationBadge label={summary.label} score={summary.score} gymWalkM={null} className="px-2.5 py-1 text-sm" />
+        <LocationBadge label={summary.label} score={summary.score} className="px-2.5 py-1 text-sm" />
         <p className="text-sm font-medium">{headline}</p>
         {summary.score != null && <span className="text-xs text-muted-foreground">{summary.score}/100</span>}
       </div>

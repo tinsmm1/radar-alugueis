@@ -1,15 +1,15 @@
 "use client";
 import Link from "next/link";
-import { CalendarClock, CalendarPlus, Dumbbell, MapPin, Send } from "lucide-react";
+import { CalendarClock, CalendarPlus, MapPin, Send } from "lucide-react";
 import { useState } from "react";
 import { PriceLine, UnseenDropBadge } from "@/components/follow/price-line";
 import { DemoBadge, GradeBadge, ParkingBadge } from "@/components/property/badges";
+import { AddressLine, NearestPlaces } from "@/components/property/nearest-places";
 import { Photo } from "@/components/property/photo";
 import { Button } from "@/components/ui/button";
 import type { BoardItem } from "@/domain/board";
 import { STATUS_LABEL, type ListingStatus } from "@/domain/lifecycle";
-import { brl, m2, meters } from "@/domain/money";
-import { WALK_LIMIT_M } from "@/domain/places";
+import { brl, m2 } from "@/domain/money";
 import { CONDITION_LABEL, isLargeArea } from "@/domain/tracking";
 import { formatVisit, isOverdue } from "@/domain/visits";
 import { cn } from "@/lib/utils";
@@ -34,22 +34,18 @@ export function BoardCard({ item: i, selected, onSelect, now }: { item: BoardIte
         {i.status !== "ativo" && <span className="absolute top-2 right-2 rounded-full bg-zinc-900/80 px-2 py-0.5 text-[11px] font-medium text-white">{STATUS_LABEL[i.status as ListingStatus] ?? i.status}</span>}
       </div>
       <div className="space-y-2 p-3">
+        <AddressLine street={!i.addressHidden && i.street} number={i.number} neighborhood={i.neighborhood} />
+        <NearestPlaces nearest={i.nearest} />
         <div className="flex items-baseline justify-between gap-2">
           <p className="text-base font-semibold">{i.salePriceCents == null ? "Preço não informado" : brl(i.salePriceCents)}</p>
           {i.salePriceM2Cents != null && <span className="text-xs text-muted-foreground">{brl(i.salePriceM2Cents)}/m²</span>}
         </div>
         {i.follow && <PriceLine follow={i.follow} now={now} />}
         <Link href={`/imovel/${i.id}`} className="line-clamp-2 block text-sm font-medium hover:text-primary">{i.title}</Link>
-        <p className="text-xs text-muted-foreground">{[!i.addressHidden && i.street, i.neighborhood, i.regional && `Regional ${i.regional}`].filter(Boolean).join(" · ") || "Bairro não informado"}</p>
         <div className="flex flex-wrap gap-1">
           <GradeBadge score={i.evalScore} />
           {i.areaM2 != null && <span className={cn(chip, isLargeArea(i.areaM2) && "bg-emerald-600 text-white ring-emerald-700/30")}>{m2(i.areaM2)}{isLargeArea(i.areaM2) && " · grande"}</span>}
           {i.bedrooms != null && <span className={cn(chip, i.bedrooms >= 3 && "bg-emerald-50 text-emerald-800 ring-emerald-200")}>{i.bedrooms} {i.bedrooms === 1 ? "quarto" : "quartos"}</span>}
-          {i.gymWalkM != null && (
-            <span className={cn(chip, i.gymWalkM <= WALK_LIMIT_M && "bg-emerald-50 text-emerald-800 ring-emerald-200")} title={`${i.gymName ?? "Academia mais próxima"}${i.approximate ? " (posição aproximada)" : ""}`}>
-              <Dumbbell className="size-3" aria-hidden />{i.approximate ? "cerca de " : ""}{meters(i.gymWalkM)}<span className="sr-only"> a pé até a academia</span>
-            </span>
-          )}
           {i.locationLabel && <span className={chip}><MapPin className="size-3" aria-hidden />Localização {i.locationLabel}</span>}
           <ParkingBadge parking={i.parking} />
           {i.condition && <span className={cn(chip, i.condition === "precisa_reforma" && "bg-amber-50 text-amber-800 ring-amber-200")}>{CONDITION_LABEL[i.condition]}</span>}

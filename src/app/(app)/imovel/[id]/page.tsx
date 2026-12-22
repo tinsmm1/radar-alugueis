@@ -33,8 +33,9 @@ import { similarProperties } from "@/server/queries/property";
 import { watchFor } from "@/server/queries/watches";
 import { CommutePanel } from "@/components/detail/commute-panel";
 import { NearbyPanel } from "@/components/detail/nearby-panel";
+import { NearestPlaces } from "@/components/property/nearest-places";
 import type { PlacesSummary } from "@/domain/places";
-import { DecisionPanel } from "@/components/detail/decision-panel";
+import { nearestOf } from "@/domain/places-extras";
 import type { CommuteSummary } from "@/domain/commute";
 import { locatedWorkplaces } from "@/domain/profile";
 import { quickCommute } from "@/server/commute/refresh";
@@ -75,7 +76,6 @@ export default async function PropertyPage({ params }: PageProps<"/imovel/[id]">
   const storedCommute = hasProfile ? ((p.commute ?? null) as CommuteSummary | null) : null;
   const commute = storedCommute ?? (hasProfile && p.lat != null && p.lng != null ? quickCommute(profile, { lat: p.lat, lng: p.lng }) : null);
   const evaluation = (p.saleEval ?? null) as Evaluation | null;
-  const plan = evaluation?.negotiation ?? null;
   const housingMonthly = p.condoCents != null && p.iptuMonthlyCents != null ? p.condoCents + p.iptuMonthlyCents : null;
   const similarFavs = await favoriteIds(similar.map((s) => s.id));
   const canonical = d.listings.find((l) => l.status !== "indisponivel" && l.salePriceCents != null && l.salePriceCents === p.salePriceCents) ?? d.listings[0];
@@ -98,6 +98,12 @@ export default async function PropertyPage({ params }: PageProps<"/imovel/[id]">
         </div>
       )}
       <header className="space-y-2">
+        <p className="flex items-start gap-2 text-lg font-semibold sm:text-xl">
+          <MapPin className="mt-1 size-5 shrink-0 text-primary" aria-hidden />
+          <span>{[address ?? "Rua não informada pela fonte", p.neighborhood, "Belo Horizonte"].filter(Boolean).join(" · ")}</span>
+        </p>
+        <NearestPlaces nearest={nearestOf(p.placesSummary)} large />
+        <h1 className="pt-1 text-base font-medium text-muted-foreground">{title}{p.regional && ` · Regional ${p.regional}`}</h1>
         <div className="flex flex-wrap items-center gap-1.5">
           {p.isDemo && <DemoBadge />}
           <EvChargerBadge features={p.features} long className="px-2.5 py-1 text-sm" />
@@ -109,11 +115,6 @@ export default async function PropertyPage({ params }: PageProps<"/imovel/[id]">
           <PrecisionBadge precision={p.geoPrecision} />
           {p.status !== "ativo" && <span className="rounded-full bg-zinc-900 px-2 py-0.5 text-[11px] font-medium text-white">{STATUS_LABEL[p.status as ListingStatus]}</span>}
         </div>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
-        <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
-          <MapPin className="mt-0.5 size-4 shrink-0" />
-          {[address ?? "Endereço não divulgado pela fonte (localização aproximada)", p.neighborhood, p.regional && `Regional ${p.regional}`, "Belo Horizonte"].filter(Boolean).join(" · ")}
-        </p>
       </header>
 
       <FollowPrice propertyId={p.id} />
@@ -156,9 +157,6 @@ export default async function PropertyPage({ params }: PageProps<"/imovel/[id]">
           </Section>
           <Section id="deslocamento" title="Deslocamento até o trabalho">
             <CommutePanel summary={commute} quick={hasProfile && !storedCommute && commute != null} hasProfile={hasProfile} maxCommuteMin={profile.maxCommuteMin} housingMonthlyCents={housingMonthly} housingLabel="condomínio + IPTU" />
-          </Section>
-          <Section id="decisao" title="Negociação e decisão">
-            <DecisionPanel negotiation={plan} profile={profile} priceCents={p.salePriceCents} />
           </Section>
           {p.salePriceCents != null && (
             <Section id="custos" title="Quanto custa comprar à vista">
@@ -228,7 +226,7 @@ export default async function PropertyPage({ params }: PageProps<"/imovel/[id]">
             </p>
           </div>
           {p.forSale && p.status !== "indisponivel" && (
-            <PriceWatch propertyId={p.id} currentCents={p.salePriceCents} watch={watch} suggestedCents={plan?.targetCents ?? null} />
+            <PriceWatch propertyId={p.id} currentCents={p.salePriceCents} watch={watch} />
           )}
           <RelatedLinks p={p} />
         </aside>

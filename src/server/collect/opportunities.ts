@@ -9,7 +9,6 @@ import type { CommuteSummary } from "@/domain/commute";
 import { detectCondition } from "@/domain/condition";
 import type { PlacesSummary } from "@/domain/places";
 import { CONDITIONS, type Condition } from "@/domain/tracking";
-import { negotiation } from "@/domain/negotiation";
 import { locatedWorkplaces, normalisedWeights, type Profile } from "@/domain/profile";
 import { loadProfile } from "../profile";
 import { onSale } from "../search";
@@ -20,11 +19,10 @@ type Row = {
   salePriceCents: number | null; salePriceM2: number | null;
   saleDropBp: number | null; saleDroppedAt: Date | null; firstSeenAt: Date;
   analysis: unknown; parking: number | null; features: string[]; geoPrecision: string | null; sourceKeys: string[];
-  initialSalePriceCents: number | null; commute: unknown; condoCents: number | null; iptuMonthlyCents: number | null;
+  commute: unknown; condoCents: number | null; iptuMonthlyCents: number | null;
   placesSummary: unknown; ownerCondition: string | null; text: string | null;
 };
 
-const dropSince = (initial: number | null, now: number | null) => (initial && now && now < initial ? Math.round(((initial - now) / initial) * 10_000) : null);
 
 const DAY = 86_400_000;
 const recent = (bp: number | null, at: Date | null, now: Date) => (bp && at && now.getTime() - at.getTime() <= 30 * DAY ? bp : null);
@@ -66,11 +64,6 @@ function evaluationOf(r: Row, stats: { price: Stats; asking: Stats; condo: Stats
     priceVsMedianPct,
     commute, maxCommuteMin: profile.maxCommuteMin, expectCommute: withProfile,
     bedrooms: r.bedrooms, salePriceCents: r.salePriceCents, weights: normalisedWeights(profile, withProfile), places: (r.placesSummary ?? null) as PlacesSummary | null, ...conditionOf(r),
-    negotiation: negotiation({
-      askingCents: r.salePriceCents, priceVsMedianPct, sources: r.sourceKeys.length,
-      daysOnMarket: Math.max(0, Math.floor((now.getTime() - r.firstSeenAt.getTime()) / DAY)),
-      totalDropBp: dropSince(r.initialSalePriceCents, r.salePriceCents),
-    }),
     comparables: med?.comparables ?? 0, comparableScope: med?.scope ?? null,
     facts, risk: facts ? riskIndex(facts) : null,
     parking: r.parking, featureCount: r.features.length, areaM2: r.areaM2, exactLocation: r.geoPrecision === "exata", sources: r.sourceKeys.length,
@@ -93,7 +86,7 @@ export async function refreshOpportunities(now = new Date()): Promise<{ withSign
       isDemo: properties.isDemo, salePriceCents: properties.salePriceCents, salePriceM2: properties.salePriceM2Cents,
       saleDropBp: properties.saleDropBp, saleDroppedAt: properties.saleDroppedAt, firstSeenAt: properties.firstSeenAt,
       analysis: properties.analysis, parking: properties.parking, features: properties.features, geoPrecision: properties.geoPrecision, sourceKeys: properties.sourceKeys,
-      initialSalePriceCents: properties.initialSalePriceCents, commute: properties.commute, condoCents: properties.condoCents, iptuMonthlyCents: properties.iptuMonthlyCents,
+      commute: properties.commute, condoCents: properties.condoCents, iptuMonthlyCents: properties.iptuMonthlyCents,
       placesSummary: properties.placesSummary,
       ownerCondition: sql<string | null>`(select t.condition from property_tracking t where t.property_id = "properties"."id")`,
       text: sql<string | null>`(select string_agg(concat_ws('. ', l.title, l.description), ' . ') from listings l where l.property_id = "properties"."id" and l.status <> 'indisponivel')`,

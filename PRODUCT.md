@@ -22,7 +22,7 @@ One owner, who is also the administrator. A single password protects everything.
 
 1. **Início (`/`):** new homes in the region since yesterday and in the week (3+ bedrooms first), 2-bedroom homes that compensate, price drops on followed homes, the state of the hunt, add by link.
 2. **Buscar (`/buscar`):** list and map in sync, filters, sorts, saved searches with alerts.
-3. **Property:** photos, sources, price history, grade with reasons, what is on foot, commute, geographic risk, cash budget, negotiation plan.
+3. **Property:** photos, sources, price history, grade with reasons, what is on foot, commute, geographic risk, cash budget.
 4. **Meus imóveis and Agenda:** stages, notes, checklist, visits. Homes the owner imported stay here even outside the preset, flagged ("1 vaga").
 5. **Importar:** ZAP favourites, pasted link, CSV, manual entry.
 6. **Comparar, Oportunidades, Bairros, Guia:** support for the decision.
