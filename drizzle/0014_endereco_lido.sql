@@ -1,0 +1,1 @@
+ALTER TABLE "listings" ADD COLUMN "address_checked_at" timestamp with time zone;

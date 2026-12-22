@@ -8,7 +8,7 @@ import { REGION_BAIRROS } from "@/domain/region";
  */
 export const REGION_SOURCE = String.raw`
   // Each ad in the page's data: its id first and, a little later, its address.
-  function addresses(html) {
+  function addresses(html, hidden) {
     var s = html.replace(/\\+"/g, '"');
     var re = /"id":"(\d{8,12})"|"streetNumber":"([^",}]{1,12})","street":"([^"\\]{0,200})"/g;
     var out = [], id = "", m;
@@ -17,13 +17,14 @@ export const REGION_SOURCE = String.raw`
       else if (id) {
         var n = m[2].replace(/\D/g, "");
         if (n && Number(n) > 0) out.push({ id: id, number: n, street: m[3] });
+        else hidden.push(id);
         id = "";
       }
     }
     return out;
   }
   async function region() {
-    var all = [], seen = {}, pages = 0;
+    var all = [], hidden = [], seen = {}, pages = 0;
     post({ tipo: "progresso", texto: "Lendo os endereços dos seus bairros no ZAP", feitos: 0, total: REGION.slugs.length });
     for (var i = 0; i < REGION.slugs.length && !off; i++) {
       var last = 1;
@@ -35,15 +36,15 @@ export const REGION_SOURCE = String.raw`
           var r = await fetch(ZAP + "/venda/imoveis/mg+belo-horizonte++" + REGION.slugs[i] + "/?" + REGION.query + (p > 1 ? "&pagina=" + p : ""), { credentials: "same-origin" });
           // No page for this bairro: the next ones can still be read.
           if (r.status === 404) break;
-          if (!r.ok) return { items: all, note: "O ZAP interrompeu a leitura (HTTP " + r.status + ")." };
+          if (!r.ok) return { items: all, hidden: hidden, note: "O ZAP interrompeu a leitura (HTTP " + r.status + ")." };
           html = await r.text();
         } catch (e) {
-          return { items: all, note: "O ZAP interrompeu a leitura." };
+          return { items: all, hidden: hidden, note: "O ZAP interrompeu a leitura." };
         }
         var head = /<h1[^>]*>\s*(?:<[^>]+>\s*)*([\d.]+)/.exec(html);
-        if (!head && html.indexOf("streetNumber") < 0) return { items: all, note: "O ZAP pediu uma verificação no lugar dos resultados." };
+        if (!head && html.indexOf("streetNumber") < 0) return { items: all, hidden: hidden, note: "O ZAP pediu uma verificação no lugar dos resultados." };
         last = head ? Math.ceil(Number(head[1].replace(/\D/g, "")) / 30) : 1;
-        addresses(html).forEach(function (a) {
+        addresses(html, hidden).forEach(function (a) {
           if (seen[a.id]) return;
           seen[a.id] = 1;
           all.push(a);
@@ -51,7 +52,36 @@ export const REGION_SOURCE = String.raw`
       }
       post({ tipo: "progresso", texto: "Lendo os endereços dos seus bairros no ZAP (" + all.length + " números)", feitos: i + 1, total: REGION.slugs.length });
     }
-    return { items: all, note: "" };
+    return { items: all, hidden: hidden, note: "" };
+  }
+  // Ads the lists left out: the Radar says which ones still have no number, and each page is read once.
+  async function missing(ids) {
+    var found = [], read = [];
+    function flush(end, note) {
+      post({ tipo: "numeros", itens: found, vistos: read, fim: end, aviso: note });
+      found = [];
+      read = [];
+    }
+    for (var i = 0; i < ids.length && !off; i++) {
+      say("completando os endereços: anúncio " + (i + 1) + " de " + ids.length + ". Deixe esta aba aberta.");
+      if (i) await wait(700);
+      try {
+        var r = await fetch(ZAP + "/imovel/imovel-id-" + ids[i] + "/", { credentials: "same-origin" });
+        if (r.status !== 404 && r.status !== 410) {
+          if (!r.ok) return flush(true, "O ZAP interrompeu a leitura (HTTP " + r.status + ").");
+          var html = await r.text();
+          var m = /"streetNumber":"([^",}]{1,12})","street":"([^"\\]{0,200})"/.exec(html.replace(/\\+"/g, '"'));
+          var n = m ? m[1].replace(/\D/g, "") : "";
+          if (html.indexOf("streetNumber") < 0 && html.indexOf("application/ld+json") < 0) return flush(true, "O ZAP pediu uma verificação no lugar do anúncio.");
+          if (n && Number(n) > 0 && r.url.indexOf(ids[i]) >= 0) found.push({ id: ids[i], number: n, street: m[2] });
+        }
+        read.push(ids[i]);
+      } catch (e) {
+        return flush(true, "O ZAP interrompeu a leitura.");
+      }
+      if (read.length >= 40) flush(false, "");
+    }
+    flush(true, "");
   }
 `;
 

@@ -1,16 +1,20 @@
 import { z } from "zod";
 import { zapFolderSchema, MAX_FAVORITES, SYNC_BATCH, type ZapItem } from "@/domain/zap-favorites";
 
+const adId = z.string().regex(/^\d{8,12}$/);
 /** Street number of an ad of the ZAP, read from its search results. */
-export const numberSchema = z.object({ id: z.string().regex(/^\d{8,12}$/), number: z.string().regex(/^\d{1,6}$/), street: z.string().trim().max(200) });
+export const numberSchema = z.object({ id: adId, number: z.string().regex(/^\d{1,6}$/), street: z.string().trim().max(200) });
 export const NUMBERS_BATCH = 150;
+export const numbersSchema = z.object({ items: z.array(numberSchema).max(NUMBERS_BATCH), seen: z.array(adId).max(8_000) });
+/** Answer of the Radar to the button: ads whose own page should be read. */
+export const missingMessage = (ids: string[]) => ({ radar: "faltam", ids });
 
 /** What the bookmarklet sends to /receber. The contents are validated in full on the server. */
 export const messageSchema = z.discriminatedUnion("tipo", [
   z.object({ tipo: z.literal("inicio"), pasta: zapFolderSchema }),
   z.object({ tipo: z.literal("progresso"), texto: z.string().max(200), feitos: z.number(), total: z.number() }),
   z.object({ tipo: z.literal("itens"), pasta: zapFolderSchema, itens: z.array(z.custom<ZapItem>((v) => typeof v === "object" && v !== null)).min(1).max(MAX_FAVORITES), completo: z.boolean(), aviso: z.string().max(300) }),
-  z.object({ tipo: z.literal("numeros"), itens: z.array(numberSchema).min(1).max(5_000), aviso: z.string().max(300) }),
+  z.object({ tipo: z.literal("numeros"), itens: z.array(numberSchema).max(5_000), vistos: z.array(adId).max(8_000).default([]), fim: z.boolean().default(true), aviso: z.string().max(300) }),
   z.object({ tipo: z.literal("pagina"), pagina: z.unknown() }),
   z.object({ tipo: z.literal("erro"), texto: z.string().max(300) }),
 ]);

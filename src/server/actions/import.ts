@@ -5,7 +5,8 @@ import { pageSnapshotSchema } from "@/domain/page-snapshot";
 import { FetchError } from "../http";
 import { batchSchema, finishFavorites, finishSchema, folderStageSchema, importFavorites, setFolderStage } from "../import/favorites";
 import { confirmedSchema, previewUrl, saveLink, type ConfirmedDraft, type LinkPreview } from "../import/link";
-import { completeNumbers, numbersSchema } from "../import/numbers";
+import { numbersSchema } from "@/lib/import-messages";
+import { completeNumbers, pendingNumbers } from "../import/numbers";
 import { processLater } from "../import/process";
 import { hit } from "../rate-limit";
 import { ActionError, parse, runAction } from "./run-action";
@@ -72,4 +73,9 @@ export async function saveNumbers(input: unknown) {
     if (!res.success) throw new ActionError("Os dados recebidos do ZAP não estão no formato esperado. Atualize o botão na página Importar.");
     return { completed: await completeNumbers(res.data) };
   }, "/");
+}
+
+/** Ads whose own page the button should read, because the search results did not bring their number. */
+export async function listPendingNumbers() {
+  return runAction("listPendingNumbers", () => pendingNumbers(), "/importar");
 }

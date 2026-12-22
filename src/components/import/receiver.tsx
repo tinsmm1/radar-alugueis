@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import type { ListingDraft } from "@/domain/extract-listing";
 import { ZAP_ORIGIN, type Excluded } from "@/domain/zap-favorites";
 import { FINISHED, HELLO, NEEDS_LOGIN } from "@/lib/bookmarklet";
-import { batches, messageSchema, NUMBERS_BATCH, type ItemsMessage, type NumbersMessage } from "@/lib/import-messages";
-import { finishFavoritesSync, importFavoritesBatch, previewPage, saveNumbers } from "@/server/actions/import";
+import { batches, messageSchema, missingMessage, NUMBERS_BATCH, type ItemsMessage, type NumbersMessage } from "@/lib/import-messages";
+import { finishFavoritesSync, importFavoritesBatch, listPendingNumbers, previewPage, saveNumbers } from "@/server/actions/import";
 import { DraftForm } from "./draft-form";
 import { FolderStage } from "./folder-stage";
 
@@ -20,7 +20,7 @@ type State =
   | { kind: "salvando"; name: string; done: number; total: number }
   | { kind: "previa"; draft: ListingDraft }
   | { kind: "erro"; text: string; retry?: ItemsMessage }
-  | { kind: "numeros"; read: number; done: number; completed: number; note: string; over: boolean }
+  | { kind: "numeros"; read: number; completed: number; asked: number; opened: number; note: string; over: boolean }
   | { kind: "salvo"; propertyId: number | null; created: boolean }
   | { kind: "pronto"; result: Done };
 
@@ -32,6 +32,7 @@ const openerOf = () => window.opener as Window | null;
 export function Receiver({ logged, from }: { logged: boolean; from: string | null }) {
   const [state, setState] = useState<State>({ kind: "esperando" });
   const busy = useRef(false);
+  const queue = useRef(Promise.resolve());
   const tell = useCallback((text: string) => {
     if (from) openerOf()?.postMessage(text, from);
   }, [from]);
@@ -61,19 +62,31 @@ export function Receiver({ logged, from }: { logged: boolean; from: string | nul
     }
   }, [tell]);
 
+  const total = useRef({ read: 0, completed: 0, asked: 0, opened: 0 });
   const numbers = useCallback(async (m: NumbersMessage) => {
-    const read = m.itens.length;
-    let completed = 0;
-    setState({ kind: "numeros", read, done: 0, completed, note: m.aviso, over: false });
-    for (let i = 0; i < read; i += NUMBERS_BATCH) {
-      const res = await saveNumbers(m.itens.slice(i, i + NUMBERS_BATCH)).catch(() => null);
+    const t = total.current;
+    t.read += m.itens.length;
+    if (t.asked) t.opened += m.vistos.length;
+    const show = (over: boolean) => setState({ kind: "numeros", ...t, note: m.aviso, over });
+    show(false);
+    for (let i = 0; i === 0 || i < m.itens.length; i += NUMBERS_BATCH) {
+      const res = await saveNumbers({ items: m.itens.slice(i, i + NUMBERS_BATCH), seen: i ? [] : m.vistos }).catch(() => null);
       if (!res?.ok) return setState({ kind: "erro", text: res ? res.error : "A conexão com o Radar falhou. Clique no botão de novo na página do ZAP." });
-      completed += res.data.completed;
-      setState({ kind: "numeros", read, done: Math.min(read, i + NUMBERS_BATCH), completed, note: m.aviso, over: false });
+      t.completed += res.data.completed;
+      show(false);
     }
-    setState({ kind: "numeros", read, done: read, completed, note: m.aviso, over: true });
+    if (!t.asked && !m.fim) {
+      // The lists are read: the ads they left out are opened one by one.
+      const res = await listPendingNumbers().catch(() => null);
+      if (res?.ok && res.data.length && from) {
+        t.asked = res.data.length;
+        openerOf()?.postMessage(missingMessage(res.data), from);
+        return show(false);
+      }
+    } else if (!m.fim) return;
+    show(true);
     tell(FINISHED);
-  }, [tell]);
+  }, [from, tell]);
 
   useEffect(() => {
     const opener = openerOf();
@@ -98,8 +111,8 @@ export function Receiver({ logged, from }: { logged: boolean; from: string | nul
         await save(m);
       } else if (m.tipo === "numeros") {
         if (ev.origin !== ZAP_ORIGIN) return;
-        busy.current = true;
-        await numbers(m);
+        // One message at a time, in order: each one is saved before the next.
+        queue.current = queue.current.then(() => numbers(m));
       } else {
         busy.current = true;
         setState({ kind: "lendo", name: null, text: "Organizando os dados da página", done: 0, total: 0 });
@@ -180,7 +193,8 @@ function View({ state, retry, onSaved }: { state: Exclude<State, { kind: "sem-li
         <Card title={state.over ? "Endereços completados" : "Completando os endereços"}>
           <p>{state.read.toLocaleString("pt-BR")} anúncios com número lidos no ZAP. <b className="text-foreground">{state.completed.toLocaleString("pt-BR")}</b> {state.completed === 1 ? "imóvel ganhou" : "anúncios do Radar ganharam"} o número.</p>
           {state.note && <p className="mt-2 text-amber-800">{state.note} O que foi lido está salvo. Tente de novo mais tarde para completar.</p>}
-          {!state.over && <Progress done={state.done} total={state.read} />}
+          {!state.over && state.asked > 0 && <p className="mt-2">Abrindo os anúncios que a lista não trouxe. Deixe a aba do ZAP aberta.</p>}
+          {!state.over && <Progress done={state.opened} total={state.asked} />}
         </Card>
       );
     case "erro":

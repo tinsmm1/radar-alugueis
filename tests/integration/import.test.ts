@@ -13,7 +13,7 @@ const { ensureSeeded } = await import("@/server/settings");
 const { importFavorites, finishFavorites, setFolderStage } = await import("@/server/import/favorites");
 const { previewUrl, saveLink, confirmedSchema } = await import("@/server/import/link");
 const { importStatus } = await import("@/server/queries/import-status");
-const { completeNumbers } = await import("@/server/import/numbers");
+const { completeNumbers, pendingNumbers } = await import("@/server/import/numbers");
 const { storeListings } = await import("@/server/collect/source-run");
 const { runProcessing } = await import("@/server/collect/run");
 
@@ -97,12 +97,17 @@ describe("bringing properties in", () => {
     const [robot] = await db.select().from(sources).where(eq(sources.key, "robo"));
     const ad = { ...EMPTY_LISTING, externalId: "8000000001", url: zapUrl("8000000001"), title: "Apartamento", purposes: ["compra" as const], salePriceCents: 60_000_000, areaM2: 90, bedrooms: 3, neighborhood: "Buritis", street: "Rua Iracy Manata" };
     await storeListings(robot, [ad], {}, { fullSnapshot: false });
-    expect(await completeNumbers([{ id: "8000000001", number: "133", street: "Rua Iracy Manata" }, { id: "8999999999", number: "1", street: "" }])).toBe(1);
+    expect(await completeNumbers({ items: [{ id: "8000000001", number: "133", street: "Rua Iracy Manata" }, { id: "8999999999", number: "1", street: "" }], seen: [] })).toBe(1);
     expect((await property("8000000001")).p.number).toBe("133");
     await storeListings(robot, [{ ...ad, salePriceCents: 59_000_000 }], {}, { fullSnapshot: false });
     expect((await property("8000000001")).p).toMatchObject({ number: "133", salePriceCents: 59_000_000 });
     // Known already: nothing to fill, nothing replaced.
-    expect(await completeNumbers([{ id: "8000000001", number: "999", street: "" }])).toBe(0);
+    expect(await completeNumbers({ items: [{ id: "8000000001", number: "999", street: "" }], seen: [] })).toBe(0);
+    // An ad that states no number is opened once.
+    await storeListings(robot, [{ ...ad, externalId: "8000000002", url: zapUrl("8000000002"), areaM2: 140, street: "Rua Tito Guimarães" }], {}, { fullSnapshot: false });
+    expect(await pendingNumbers()).toContain("8000000002");
+    expect(await completeNumbers({ items: [], seen: ["8000000002"] })).toBe(0);
+    expect(await pendingNumbers()).not.toContain("8000000002");
   });
 
   it("previews a link, reports a refusal and saves what the owner confirmed", async () => {

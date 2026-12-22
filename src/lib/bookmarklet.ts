@@ -81,6 +81,7 @@ const SOURCE = String.raw`
       say("entre no Radar na outra janela. Os dados esperam aqui.");
       hint = "\nEntre no Radar na outra janela para receber.";
     }
+    if (ev.data && ev.data.radar === "faltam" && Array.isArray(ev.data.ids)) missing(ev.data.ids.filter(function (x) { return /^\d{8,12}$/.test(x); }));
     if (ev.data === "radar:fim") {
       ended = true;
       say("pronto, o Radar recebeu tudo. Pode fechar esta mensagem.");
@@ -290,7 +291,7 @@ __SEARCH__
   (async function () {
     if (zap && /^\/(venda|busca)(\/|$)/.test(location.pathname)) {
       var found = await region();
-      if (found.items.length) post({ tipo: "numeros", itens: found.items, aviso: found.note });
+      if (found.items.length) post({ tipo: "numeros", itens: found.items, vistos: found.hidden, fim: !!found.note, aviso: found.note });
       else post({ tipo: "erro", texto: found.note || "Nenhum endereço encontrado. Atualize a página do ZAP e clique de novo." });
       return;
     }

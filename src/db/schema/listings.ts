@@ -183,6 +183,8 @@ export const listings = pgTable(
     postalCode: text("postal_code"),
     lat: doublePrecision("lat"),
     lng: doublePrecision("lng"),
+    /** When the ad was read on the portal looking for its street number (found or not): it is not opened again. */
+    addressCheckedAt: timestamp("address_checked_at", { withTimezone: true }),
     addressHidden: boolean("address_hidden").notNull().default(false),
     status: text("status").notNull().default("ativo"),
     missingCount: smallint("missing_count").notNull().default(0),
