@@ -11,7 +11,7 @@ test("sources: portals pending with their assessment; CSV import appears in the 
   await page.getByLabel("Planilha CSV").setInputFiles({ name: "anuncios.csv", mimeType: "text/csv", buffer: Buffer.from(csv, "utf8") });
   await page.getByRole("button", { name: /Importar|Enviar/ }).first().click();
   await expect(page.getByText(/1 anúncios? importados?/)).toBeVisible({ timeout: 30_000 });
-  await page.goto("/buscar?q=cobertura%20importada");
+  await page.goto("/buscar?q=cobertura%20importada&naRegiao=0");
   const card = page.locator("article", { hasText: "Cobertura importada por planilha" });
   await expect(card).toBeVisible();
   // Condo known, IPTU unknown → said so, never zero.

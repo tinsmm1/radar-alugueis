@@ -3,15 +3,9 @@ import { and, desc, sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/db";
 import { properties } from "@/db/schema";
 import type { Evaluation } from "@/domain/evaluation";
-import { bairroKey, REGION_BAIRROS } from "@/domain/region";
-import { normalizeText } from "@/domain/text";
-import { cardColumns, inPreset, inPresetNoParking, onSale, type PropertyCard } from "../search";
+import { cardColumns, inPreset, inPresetNoParking, inRegion, onSale, type PropertyCard } from "../search";
 
 const p = properties;
-const NAMES = REGION_BAIRROS.filter((b) => b.defaultSelected).flatMap((b) => [b.name, ...b.aliases, ...(b.zapName ? [b.zapName] : [])]);
-const KEYS = [...new Set(NAMES.flatMap((n) => [normalizeText(n), bairroKey(n)]))];
-/** The walking analysis stores in_region; before it runs, the bairro name decides. */
-const inRegion = sql`coalesce(${p.inRegion}, ${p.neighborhoodKey} in (${sql.join(KEYS.map((k) => sql`${k}`), sql`, `)}))`;
 /** Midnight of yesterday in São Paulo. */
 const YESTERDAY = sql`((date_trunc('day', now() at time zone 'America/Sao_Paulo') - interval '1 day') at time zone 'America/Sao_Paulo')`;
 

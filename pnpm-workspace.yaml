@@ -4,3 +4,5 @@ ignoredBuiltDependencies:
 overrides:
   # @vercel/oidc pins zod 4.1.11 (GHSA, memory exhaustion); same major, patched.
   zod: 4.6.7
+  # Command injection on Windows (not our runtime), patched.
+  cross-spawn: ^7.1.1

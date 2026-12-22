@@ -20,6 +20,10 @@ SELECT 'properties', p."id", to_jsonb(p) FROM "properties" p
 WHERE p."for_rent" OR p."rent_cents" IS NOT NULL OR p."type" IS NULL OR p."type" NOT IN ('apartamento', 'cobertura', 'area_privativa') OR NOT EXISTS (SELECT 1 FROM "listings" l WHERE l."property_id" = p."id")
 ON CONFLICT DO NOTHING;
 --> statement-breakpoint
+INSERT INTO "arquivo_aluguel" ("tabela", "id", "linha")
+SELECT 'price_watches', w."id", to_jsonb(w) FROM "price_watches" w WHERE w."mode" = 'aluguel'
+ON CONFLICT DO NOTHING;
+--> statement-breakpoint
 -- Duplex was a type of its own: it is a penthouse only when the ad says so, otherwise an apartment.
 UPDATE "listings" SET "type" = CASE WHEN concat_ws(' ', "title", "description") ~* 'cobertura duplex|duplex (de |na |em )?cobertura' OR "title" ~* '\mcobertura\M' THEN 'cobertura' ELSE 'apartamento' END WHERE "type" = 'duplex';
 --> statement-breakpoint

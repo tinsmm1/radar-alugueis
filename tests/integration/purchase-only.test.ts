@@ -129,6 +129,13 @@ describe("migration to purchase only", () => {
     expect(search.items.some((p) => p.id === ids.duplex)).toBe(false);
     expect(search.stats.noParking).toBe(1);
     expect((await searchProperties(filterFromParams(new URLSearchParams("semVaga=1")))).items.map((p) => p.id)).toEqual([ids.duplex]);
+    // A favourite above the preset price shows in "Só favoritos"; another bairro stays out before the "locais" stage runs.
+    await db.update(properties).set({ salePriceCents: 75_000_000 }).where(eq(properties.id, ids["ambos-um"]));
+    const [list] = await db.insert(favoriteLists).values({ name: "Teste preço" }).returning();
+    await db.insert(favorites).values({ listId: list.id, propertyId: ids["ambos-um"] }).onConflictDoNothing();
+    expect((await searchProperties(filterFromParams(new URLSearchParams("favoritos=1")))).items.map((p) => p.id)).toContain(ids["ambos-um"]);
+    await db.update(properties).set({ salePriceCents: 50_000_000 }).where(eq(properties.id, ids["ambos-um"]));
+    expect((await searchProperties(filterFromParams(new URLSearchParams()))).items.map((p) => p.id)).not.toContain(ids["sem-tipo"]);
     expect((await searchProperties(filterFromParams(new URLSearchParams("vagasMin=0")))).items.map((p) => p.id)).toEqual(expect.arrayContaining([ids.duplex, ids["apto-venda"]]));
     // 2 bedrooms leave the main list and only come back with a reason.
     await db.update(properties).set({ bedrooms: 2, saleEval: { score: 90, twoBedroom: { worthwhile: false, reasons: [], strength: 0 } } }).where(eq(properties.id, ids["ambos-um"]));

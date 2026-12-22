@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("search: totals, combined filters in the URL, demo flagged, list and map views", async ({ page }) => {
-  await page.goto("/buscar");
+  await page.goto("/buscar?naRegiao=0");
   await expect(page.getByText("imóveis encontrados")).toBeVisible();
   await expect(page.getByText("Novos em 24 h", { exact: false })).toBeVisible();
   await expect(page.getByText("Demonstração").first()).toBeVisible();
@@ -13,7 +13,7 @@ test("search: totals, combined filters in the URL, demo flagged, list and map vi
   await expect(card).toContainText("R$ 480.000");
   await expect(card).toContainText("IPTU R$ 100/mês");
   // Map view renders the MapLibre canvas (criterion 3).
-  await page.goto("/buscar?vista=mapa");
+  await page.goto("/buscar?naRegiao=0&vista=mapa");
   await expect(page.locator("canvas.maplibregl-canvas")).toBeVisible({ timeout: 20_000 });
 });
 

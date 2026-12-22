@@ -22,8 +22,8 @@ export async function applyRetention(): Promise<Record<string, number>> {
     runs: await count(sql`delete from collection_runs where started_at < now() - make_interval(days => ${RETENTION.runDays})`),
     sourceRuns: await count(sql`delete from source_runs where started_at < now() - make_interval(days => ${RETENTION.runDays})`),
     notifications: await count(sql`delete from notifications where created_at < now() - make_interval(days => ${RETENTION.notificationDays})`),
-    unavailable: await count(sql`delete from listings l where l.status = 'indisponivel' and l.last_seen_at < now() - make_interval(days => ${RETENTION.unavailableDays}) and not exists (select 1 from favorites f where f.property_id = l.property_id) and not exists (select 1 from property_tracking t where t.property_id = l.property_id)`),
-    orphanProperties: await count(sql`delete from properties p where not exists (select 1 from listings l where l.property_id = p.id) and not exists (select 1 from favorites f where f.property_id = p.id) and not exists (select 1 from property_tracking t where t.property_id = p.id)`),
+    unavailable: await count(sql`delete from listings l where l.status = 'indisponivel' and l.last_seen_at < now() - make_interval(days => ${RETENTION.unavailableDays}) and not exists (select 1 from favorites f where f.property_id = l.property_id) and not exists (select 1 from property_tracking t where t.property_id = l.property_id) and not exists (select 1 from price_watches w where w.property_id = l.property_id)`),
+    orphanProperties: await count(sql`delete from properties p where not exists (select 1 from listings l where l.property_id = p.id) and not exists (select 1 from favorites f where f.property_id = p.id) and not exists (select 1 from property_tracking t where t.property_id = p.id) and not exists (select 1 from price_watches w where w.property_id = p.id)`),
     rateLimits: await count(sql`delete from rate_limits where window_start < now() - interval '1 day'`),
   };
 }

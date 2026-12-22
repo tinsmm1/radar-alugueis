@@ -27,7 +27,7 @@ test("opportunities, neighbourhoods and notifications pages load with data", asy
   await page.goto("/oportunidades");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await page.goto("/bairros");
-  await expect(page.getByText("Bairro Teste", { exact: false }).first()).toBeVisible();
+  await expect(page.getByText("Sion").first()).toBeVisible();
   await page.goto("/notificacoes");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });

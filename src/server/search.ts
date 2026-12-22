@@ -6,6 +6,7 @@ import { properties } from "@/db/schema";
 import { PRESET, type Filter } from "@/domain/filters";
 import { PROPERTY_TYPES } from "@/domain/listing";
 import { parseBbox } from "@/domain/geo";
+import { bairroKey, REGION_BAIRROS } from "@/domain/region";
 import { escapeLike, normalizeText } from "@/domain/text";
 
 const p = properties;
@@ -17,14 +18,27 @@ const GRADE_MIN = { A: 80, B: 65, C: 50 } as const;
 /** For sale and of an allowed type: the only properties shown, compared or notified (old favourites keep their page). */
 export const onSale = sql`(${p.forSale} and (${p.type} is null or ${p.type} in (${sql.join(PROPERTY_TYPES.map((t) => sql`${t}`), sql`, `)})))`;
 
+const REGION_NAMES = REGION_BAIRROS.filter((b) => b.defaultSelected).flatMap((b) => [b.name, ...b.aliases, ...(b.zapName ? [b.zapName] : [])]);
+const REGION_KEYS = [...new Set(REGION_NAMES.flatMap((n) => [normalizeText(n), bairroKey(n)]))];
+/** The "locais" stage stores in_region; before it runs, the bairro name decides (null when the bairro is unknown). */
+export const inRegion = sql`coalesce(${p.inRegion}, ${p.neighborhoodKey} in (${sql.join(REGION_KEYS.map((k) => sql`${k}`), sql`, `)}))`;
+
 /** The owner's preset (price range, 2+ bedrooms, 2+ parking spaces) for lists without a filter: home, opportunities, guide, alerts. */
-const inPresetRange = sql`(${p.salePriceCents} between ${reais(PRESET.precoMin)} and ${reais(PRESET.precoMax)} and ${p.bedrooms} >= ${PRESET.quartosMin} and coalesce(${p.areaM2}, ${PRESET.areaMin}) >= ${PRESET.areaMin} and ${p.inRegion} is not false)`;
+const inPresetRange = sql`(${p.salePriceCents} between ${reais(PRESET.precoMin)} and ${reais(PRESET.precoMax)} and ${p.bedrooms} >= ${PRESET.quartosMin} and coalesce(${p.areaM2}, ${PRESET.areaMin}) >= ${PRESET.areaMin} and ${inRegion} is not false)`;
 export const inPreset = sql`(${inPresetRange} and ${p.parking} >= ${PRESET.vagasMin})`;
 /** The same preset for listings that do not state their parking spaces. */
 export const inPresetNoParking = sql`(${inPresetRange} and ${p.parking} is null)`;
 
+/** Saved homes were chosen by the owner: the values that are only the preset do not hide them. */
+function withoutPreset(f: Filter): Filter {
+  const out = { ...f, naRegiao: false };
+  for (const k of Object.keys(PRESET) as Array<keyof typeof PRESET>) if (out[k] === PRESET[k]) out[k] = undefined;
+  return out;
+}
+
 /** Every filter field as SQL on `properties` (shared by list, map, saved searches and alerts). */
-export function whereFor(f: Filter, opts: { ignoreBbox?: boolean; ids?: number[] } = {}): SQL {
+export function whereFor(filter: Filter, opts: { ignoreBbox?: boolean; ids?: number[] } = {}): SQL {
+  const f = filter.favoritos ? withoutPreset(filter) : filter;
   const c: Array<SQL | undefined> = [sql`${p.listingCount} > 0`, onSale];
   c.push(f.incluirIndisponiveis ? undefined : sql`${p.status} <> 'indisponivel'`);
   if (opts.ids) c.push(opts.ids.length ? inArray(p.id, opts.ids) : sql`false`);
@@ -73,7 +87,7 @@ export function whereFor(f: Filter, opts: { ignoreBbox?: boolean; ids?: number[]
   if (f.academiaMax != null) c.push(lte(p.gymWalkM, f.academiaMax));
   if (f.localMin) c.push(inArray(sql`${p.placesSummary}->>'label'`, LABELS.slice(0, LABELS.indexOf(f.localMin) + 1)));
   if (f.vilaMin != null) c.push(sql`(${p.placesSummary}->'surroundings'->>'distanceM')::numeric >= ${f.vilaMin}`);
-  if (f.naRegiao) c.push(sql`${p.inRegion} is not false`);
+  if (f.naRegiao) c.push(sql`${inRegion} is not false`);
   // Only homes estimated as noisy are hidden: an unknown noise is not a reason to drop an offer.
   if (f.semBarulho) c.push(sql`coalesce(${p.placesSummary}->'noise'->>'level', '') <> 'alto'`);
   if (f.carregador) c.push(sql`${p.features} && array['carregador_eletrico','preparo_carregador']::text[]`);

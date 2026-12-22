@@ -52,6 +52,7 @@ function fromText(raw: string | null | undefined): Kind | null {
     [at(t, /\b(casas?|sobrados?|residencia|home|house|chacara|sitio)\b/), "casa"],
     [at(t, COMPACT), "kitnet, flat ou studio"],
     [at(t, /\blofts?\b/), "loft"],
+    [at(t, /^(box|vagas?)( (coberta|descoberta|individual|dupla|livre))?( (de|para|na))? (garagem|estacionamento|carro|moto)s?\b/), "comercial ou terreno"],
     [at(t, /\b(duplex|triplex)\b/), "apartamento"],
     [at(t, /\b(lotes?|terrenos?|lojas?|galpao|galpoes|salas? comercia(l|is)|conjunto comercial|ponto comercial|predio comercial|andar corrido|escritorio|consultorio|fazenda)\b/), "comercial ou terreno"],
   ];

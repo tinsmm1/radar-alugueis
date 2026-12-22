@@ -115,10 +115,12 @@ export async function planApifyRun(task: string, now = new Date()): Promise<RunP
   const cycle = (l.monthlyUsageCycle ?? {}) as Obj;
   const current = (l.current ?? {}) as Obj;
   const caps = (l.limits ?? {}) as Obj;
+  // Without the usage there is no safe budget: better no run than one above the free credit.
+  if (typeof current.monthlyUsageUsd !== "number") throw new Error("O Apify não informou o uso do mês.");
   const cycleEnd = new Date(String(cycle.endAt ?? ""));
   return planRun({
     pricing: actorPricing(actor.pricingInfos),
-    usedUsd: Number(current.monthlyUsageUsd ?? 0) || 0,
+    usedUsd: current.monthlyUsageUsd,
     accountLimitUsd: typeof caps.maxMonthlyUsageUsd === "number" ? caps.maxMonthlyUsageUsd : null,
     cycleEnd: Number.isNaN(cycleEnd.getTime()) ? new Date(now.getFullYear(), now.getMonth() + 1, 1) : cycleEnd,
     now,

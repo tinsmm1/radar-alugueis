@@ -26,6 +26,7 @@ describe("allowed types", () => {
 
   it.each([
     ["Casa de vila no Prado", undefined, /casa/],
+    ["Vaga de garagem à venda no Sion", undefined, /comercial/],
     ["Casa com cobertura e 4 quartos", undefined, /casa/],
     ["Casa em condomínio fechado", "CONDOMINIUM", /casa/],
     ["4 quartos no Estoril", "HOME", /casa/],

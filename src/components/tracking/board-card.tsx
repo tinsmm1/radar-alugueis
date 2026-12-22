@@ -40,7 +40,7 @@ export function BoardCard({ item: i, selected, onSelect, now }: { item: BoardIte
         </div>
         {i.follow && <PriceLine follow={i.follow} now={now} />}
         <Link href={`/imovel/${i.id}`} className="line-clamp-2 block text-sm font-medium hover:text-primary">{i.title}</Link>
-        <p className="text-xs text-muted-foreground">{[i.street, i.neighborhood, i.regional && `Regional ${i.regional}`].filter(Boolean).join(" · ") || "Bairro não informado"}</p>
+        <p className="text-xs text-muted-foreground">{[!i.addressHidden && i.street, i.neighborhood, i.regional && `Regional ${i.regional}`].filter(Boolean).join(" · ") || "Bairro não informado"}</p>
         <div className="flex flex-wrap gap-1">
           <GradeBadge score={i.evalScore} />
           {i.areaM2 != null && <span className={cn(chip, isLargeArea(i.areaM2) && "bg-emerald-600 text-white ring-emerald-700/30")}>{m2(i.areaM2)}{isLargeArea(i.areaM2) && " · grande"}</span>}
