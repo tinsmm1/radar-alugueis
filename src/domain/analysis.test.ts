@@ -83,7 +83,7 @@ describe("filters", () => {
     const read = (q: string) => filterFromParams(new URLSearchParams(q));
     expect(read("")).toEqual(PRESET_FILTER);
     expect(filterToParams(PRESET_FILTER).toString()).toBe("");
-    expect(describeFilter(PRESET_FILTER).split(" · ").sort()).toEqual(["2 quartos só se compensar", "2+ vagas", "preço R$ 450.000 a R$ 700.000", "quartos ≥ 2"]);
+    expect(describeFilter(PRESET_FILTER).split(" · ").sort()).toEqual(["2 quartos só se compensar", "2+ vagas", "na minha região", "preço R$ 450.000 a R$ 700.000", "quartos ≥ 2", "área ≥ 70 m²"]);
     expect(read("quartosCompensam=0").quartosCompensam).toBe(false);
     expect(filterToParams(read("quartosCompensam=0")).toString()).toBe("quartosCompensam=0");
     const any = read("vagasMin=0&quartosMin=3");

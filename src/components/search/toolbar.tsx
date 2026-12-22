@@ -34,6 +34,8 @@ function PresetChips({ noParking }: { noParking: number }) {
   const price = min != null && max != null ? `${mil(min)} a ${mil(max)}` : min != null ? `A partir de ${mil(min)}` : `Até ${mil(max!)}`;
   const chips = [
     { key: "preco", text: price, on: hasPrice, set: (on: boolean) => update({ precoMin: on ? PRESET.precoMin : undefined, precoMax: on ? PRESET.precoMax : undefined }) },
+    { key: "regiao", text: "Na minha região", on: f.naRegiao, set: (on: boolean) => update({ naRegiao: on }) },
+    { key: "area", text: `${f.areaMin ?? PRESET.areaMin} m² ou mais`, on: f.areaMin != null, set: (on: boolean) => update({ areaMin: on ? PRESET.areaMin : undefined }) },
     { key: "quartos", text: `${f.quartosMin ?? PRESET.quartosMin}+ quartos`, on: f.quartosMin != null, set: (on: boolean) => update({ quartosMin: on ? PRESET.quartosMin : undefined }) },
     f.semVaga
       ? { key: "vagas", text: "Vaga não informada", on: true, set: () => update({ semVaga: false, vagasMin: PRESET.vagasMin }) }

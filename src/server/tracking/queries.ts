@@ -34,7 +34,7 @@ export async function boardItems(): Promise<BoardItem[]> {
     db
       .select({
         ...placeColumns, id: p.id, title: p.title, type: p.type, photo: p.photo, regional: p.regional, salePriceCents: p.salePriceCents, salePriceM2Cents: p.salePriceM2Cents,
-        areaM2: p.areaM2, bedrooms: p.bedrooms, parking: p.parking, status: p.status, isDemo: p.isDemo, gymWalkM: p.gymWalkM, locationScore: p.locationScore, placesSummary: p.placesSummary,
+        areaM2: p.areaM2, bedrooms: p.bedrooms, parking: p.parking, status: p.status, isDemo: p.isDemo, gymWalkM: p.gymWalkM, locationScore: p.locationScore, evalScore: p.saleEvalScore, placesSummary: p.placesSummary,
         url: listingUrl, t: propertyTracking,
       })
       .from(propertyTracking)

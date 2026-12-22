@@ -9,6 +9,8 @@ export type BoardItem = BrokerItem & {
   id: number;
   photo: string | null;
   regional: string | null;
+  /** Overall grade of the offer, 0 to 100. */
+  evalScore: number | null;
   salePriceM2Cents: number | null;
   status: string;
   isDemo: boolean;
@@ -47,7 +49,7 @@ export function matchesBoard(i: BoardItem, f: BoardFilter): boolean {
   return true;
 }
 
-export const BOARD_SORTS = { recentes: "Mexidos por último", localizacao: "Melhor localização", area: "Maior área", preco: "Menor preço", nota: "Minha nota" } as const;
+export const BOARD_SORTS = { avaliacao: "Melhor nota do Radar", recentes: "Mexidos por último", localizacao: "Melhor localização", area: "Maior área", preco: "Menor preço", nota: "Minha nota" } as const;
 export type BoardSort = keyof typeof BOARD_SORTS;
 
 // Unknown values go last in both directions (Infinity − Infinity is NaN, hence the "|| 0").
@@ -55,6 +57,7 @@ const high = (a: number | null, b: number | null) => (b ?? -Infinity) - (a ?? -I
 const low = (a: number | null, b: number | null) => (a ?? Infinity) - (b ?? Infinity) || 0;
 
 const COMPARE: Record<BoardSort, (a: BoardItem, b: BoardItem) => number> = {
+  avaliacao: (a, b) => high(a.evalScore, b.evalScore),
   recentes: () => 0,
   localizacao: (a, b) => high(a.locationScore, b.locationScore),
   area: (a, b) => high(a.areaM2, b.areaM2),

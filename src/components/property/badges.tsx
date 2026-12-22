@@ -16,9 +16,9 @@ export const RISK_CLASS: Record<RiskIndex["level"], string> = {
 
 const pill = "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset whitespace-nowrap";
 
-/** Location risk index pill ("Risco: Atenção · 42"); "Sem análise" when not computed yet. */
+/** Location risk index pill ("Risco: Atenção · 42"); nothing when not computed yet. */
 export function RiskBadge({ level, score, className }: { level: string | null; score?: number | null; className?: string }) {
-  if (!level) return <span className={cn(pill, "bg-muted text-muted-foreground ring-border", className)}>Risco: sem análise</span>;
+  if (!level) return null;
   const l = level as RiskIndex["level"];
   return (
     <span className={cn(pill, RISK_CLASS[l], className)} title="Índice de risco da localização (resumo das bases consultadas; não substitui avaliação técnica)">

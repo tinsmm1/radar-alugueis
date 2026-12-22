@@ -3,7 +3,7 @@ import Link from "next/link";
 import { CalendarClock, CalendarPlus, Dumbbell, MapPin, Send } from "lucide-react";
 import { useState } from "react";
 import { PriceLine, UnseenDropBadge } from "@/components/follow/price-line";
-import { DemoBadge, ParkingBadge } from "@/components/property/badges";
+import { DemoBadge, GradeBadge, ParkingBadge } from "@/components/property/badges";
 import { Photo } from "@/components/property/photo";
 import { Button } from "@/components/ui/button";
 import type { BoardItem } from "@/domain/board";
@@ -40,9 +40,11 @@ export function BoardCard({ item: i, selected, onSelect, now }: { item: BoardIte
         </div>
         {i.follow && <PriceLine follow={i.follow} now={now} />}
         <Link href={`/imovel/${i.id}`} className="line-clamp-2 block text-sm font-medium hover:text-primary">{i.title}</Link>
-        <p className="text-xs text-muted-foreground">{[i.neighborhood, i.regional && `Regional ${i.regional}`].filter(Boolean).join(" · ") || "Bairro não informado"}</p>
+        <p className="text-xs text-muted-foreground">{[i.street, i.neighborhood, i.regional && `Regional ${i.regional}`].filter(Boolean).join(" · ") || "Bairro não informado"}</p>
         <div className="flex flex-wrap gap-1">
+          <GradeBadge score={i.evalScore} />
           {i.areaM2 != null && <span className={cn(chip, isLargeArea(i.areaM2) && "bg-emerald-600 text-white ring-emerald-700/30")}>{m2(i.areaM2)}{isLargeArea(i.areaM2) && " · grande"}</span>}
+          {i.bedrooms != null && <span className={cn(chip, i.bedrooms >= 3 && "bg-emerald-50 text-emerald-800 ring-emerald-200")}>{i.bedrooms} {i.bedrooms === 1 ? "quarto" : "quartos"}</span>}
           {i.gymWalkM != null && (
             <span className={cn(chip, i.gymWalkM <= WALK_LIMIT_M && "bg-emerald-50 text-emerald-800 ring-emerald-200")} title={`${i.gymName ?? "Academia mais próxima"}${i.approximate ? " (posição aproximada)" : ""}`}>
               <Dumbbell className="size-3" aria-hidden />{i.approximate ? "cerca de " : ""}{meters(i.gymWalkM)}<span className="sr-only"> a pé até a academia</span>

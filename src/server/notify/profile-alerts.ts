@@ -10,7 +10,7 @@ import { loadProfile } from "../profile";
 
 const MIN_SCORE = { A: 80, B: 70 } as const;
 /** An active, real apartment for sale within the owner's preset. */
-const onSaleNow = sql`p.status = 'ativo' and not p.is_demo and p.for_sale and (p.type is null or p.type in (${sql.join(PROPERTY_TYPES.map((t) => sql`${t}`), sql`, `)})) and p.sale_price_cents between ${PRESET.precoMin * 100} and ${PRESET.precoMax * 100} and p.bedrooms >= ${PRESET.quartosMin} and p.parking >= ${PRESET.vagasMin}`;
+const onSaleNow = sql`p.status = 'ativo' and not p.is_demo and p.for_sale and (p.type is null or p.type in (${sql.join(PROPERTY_TYPES.map((t) => sql`${t}`), sql`, `)})) and p.sale_price_cents between ${PRESET.precoMin * 100} and ${PRESET.precoMax * 100} and p.bedrooms >= ${PRESET.quartosMin} and p.parking >= ${PRESET.vagasMin} and coalesce(p.area_m2, ${PRESET.areaMin}) >= ${PRESET.areaMin} and p.in_region is not false`;
 
 /** Per run: only the very best few, so the inbox stays relevant. */
 const MAX_PER_RUN = 3;

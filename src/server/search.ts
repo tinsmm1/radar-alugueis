@@ -18,7 +18,7 @@ const GRADE_MIN = { A: 80, B: 65, C: 50 } as const;
 export const onSale = sql`(${p.forSale} and (${p.type} is null or ${p.type} in (${sql.join(PROPERTY_TYPES.map((t) => sql`${t}`), sql`, `)})))`;
 
 /** The owner's preset (price range, 2+ bedrooms, 2+ parking spaces) for lists without a filter: home, opportunities, guide, alerts. */
-const inPresetRange = sql`(${p.salePriceCents} between ${reais(PRESET.precoMin)} and ${reais(PRESET.precoMax)} and ${p.bedrooms} >= ${PRESET.quartosMin})`;
+const inPresetRange = sql`(${p.salePriceCents} between ${reais(PRESET.precoMin)} and ${reais(PRESET.precoMax)} and ${p.bedrooms} >= ${PRESET.quartosMin} and coalesce(${p.areaM2}, ${PRESET.areaMin}) >= ${PRESET.areaMin} and ${p.inRegion} is not false)`;
 export const inPreset = sql`(${inPresetRange} and ${p.parking} >= ${PRESET.vagasMin})`;
 /** The same preset for listings that do not state their parking spaces. */
 export const inPresetNoParking = sql`(${inPresetRange} and ${p.parking} is null)`;
@@ -72,7 +72,7 @@ export function whereFor(f: Filter, opts: { ignoreBbox?: boolean; ids?: number[]
   if (f.academiaMax != null) c.push(lte(p.gymWalkM, f.academiaMax));
   if (f.localMin) c.push(inArray(sql`${p.placesSummary}->>'label'`, LABELS.slice(0, LABELS.indexOf(f.localMin) + 1)));
   if (f.vilaMin != null) c.push(sql`(${p.placesSummary}->'surroundings'->>'distanceM')::numeric >= ${f.vilaMin}`);
-  if (f.naRegiao) c.push(sql`${p.inRegion}`);
+  if (f.naRegiao) c.push(sql`${p.inRegion} is not false`);
   // Only homes estimated as noisy are hidden: an unknown noise is not a reason to drop an offer.
   if (f.semBarulho) c.push(sql`coalesce(${p.placesSummary}->'noise'->>'level', '') <> 'alto'`);
   if (f.carregador) c.push(sql`${p.features} && array['carregador_eletrico','preparo_carregador']::text[]`);

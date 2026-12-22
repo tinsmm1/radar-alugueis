@@ -90,12 +90,12 @@ export const EMPTY_FILTER: Filter = filterSchema.parse({});
  * 2-bedroom homes that nothing makes up for at the end. It applies wherever the URL (or a
  * saved search) says nothing about them; "0" in the URL means the owner removed the criterion.
  */
-export const PRESET = { precoMin: 450_000, precoMax: 700_000, quartosMin: 2, vagasMin: 2 } as const;
+export const PRESET = { precoMin: 450_000, precoMax: 700_000, quartosMin: 2, vagasMin: 2, areaMin: 70 } as const;
 const PRESET_KEYS = Object.keys(PRESET) as Array<keyof typeof PRESET>;
 /** On/off criteria of the preset, on unless the URL says 0. */
-const PRESET_FLAGS = ["quartosCompensam"] as const;
+const PRESET_FLAGS = ["quartosCompensam", "naRegiao"] as const;
 /** Starting point of every search and of "Limpar tudo". */
-export const PRESET_FILTER: Filter = { ...EMPTY_FILTER, ...PRESET, quartosCompensam: true };
+export const PRESET_FILTER: Filter = { ...EMPTY_FILTER, ...PRESET, quartosCompensam: true, naRegiao: true };
 
 const LISTS = ["bairros", "regionais", "tipos", "caracteristicas", "fontes"] as const;
 const NUMBERS = [

@@ -50,7 +50,7 @@ export function PriceWatch({ propertyId, currentCents, watch, suggestedCents }: 
           {change != null && <b className={change < 0 ? " text-emerald-700" : " text-foreground"}> {change < 0 ? "Caiu" : "Subiu"} {pctBp(Math.abs(change))} desde então.</b>}
         </p>
       ) : (
-        <p className="text-xs text-muted-foreground">Receba um aviso a cada redução e quando o preço chegar ao seu alvo (no app, por e-mail ou Telegram).</p>
+        <p className="text-xs text-muted-foreground">Receba um aviso no app a cada redução e quando o preço chegar ao seu alvo.</p>
       )}
       <div className="space-y-1.5">
         <Label htmlFor="preco-alvo" className="text-xs">Preço-alvo (R$) · opcional</Label>
